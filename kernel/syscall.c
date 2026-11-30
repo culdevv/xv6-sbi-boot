@@ -105,6 +105,7 @@ extern uint64 sys_close(void);
 extern uint64 sys_sync(void);
 extern uint64 sys_halt(void);
 extern uint64 sys_gettime(void);
+extern uint64 sys_kinfo(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -134,6 +135,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_sync]    = sys_sync,
   [SYS_halt]    = sys_halt,
   [SYS_gettime] = sys_gettime,
+  [SYS_kinfo] = sys_kinfo,
   // clang-format on
 };
 

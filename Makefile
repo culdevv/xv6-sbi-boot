@@ -17,6 +17,7 @@ OBJS = \
   $K/trampoline.o \
   $K/trap.o \
   $K/syscall.o \
+  $K/kinfo.o \
   $K/sysproc.o \
   $K/bio.o \
   $K/fs.o \
@@ -157,7 +158,8 @@ UPROGS=\
 	$U/_halt\
 	$U/_tickrate\
 	$U/_printtest\
-	$U/_spin
+	$U/_spin\
+	$U/_kinfotest
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
