@@ -58,8 +58,12 @@ main()
 #include "riscv.h"
 #include "defs.h"
 #include "sbi.h" // Khai báo sbi_hart_start (phải nằm dưới types.h)
+#include "dtb.h"
 
 extern void _secondary_entry(void);
+
+extern uint64 dtb_pa;
+static struct dtb_info boot_dtb_info;
 
 static volatile int started = 0;
 static volatile int boot_hart_done = 0;
@@ -118,6 +122,25 @@ main()
   if (__sync_lock_test_and_set(&boot_hart_done, 1) == 0) {
     consoleinit();
     printkinit();
+
+    // Phan tich DTB truoc kinit() de tranh DTB bi bo cap phat ghi de.
+    if (dtb_parse(dtb_pa, &boot_dtb_info) == 0) {
+      printk("[DTB] RAM base=0x%lx size=0x%lx\n",
+             boot_dtb_info.ram_base, boot_dtb_info.ram_size);
+      printk("[DTB] timebase-frequency=%lu Hz\n",
+             boot_dtb_info.timebase_frequency);
+      printk("[DTB] UART base=0x%lx\n", boot_dtb_info.uart_base);
+      printk("[DTB] root address-cells=%u size-cells=%u\n",
+             boot_dtb_info.address_cells, boot_dtb_info.size_cells);
+
+      printk("[DTB] hart count=%u IDs:", boot_dtb_info.hart_count);
+      for (uint32 i = 0; i < boot_dtb_info.hart_count; i++)
+        printk(" %lu", boot_dtb_info.hart_ids[i]);
+      printk("\n");
+    } else {
+      printk("[DTB] parse failed, dtb_pa=0x%lx\n", dtb_pa);
+    }
+
 
     printk("\n");
     printk("xv6 kernel is booting\n");
