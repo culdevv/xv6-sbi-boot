@@ -8,13 +8,14 @@ def check(name, ok):
     RESULTS.append(bool(ok))
 
 class Qemu:
-    def __init__(self, cpus, tag="run"):
+    def __init__(self, cpus, tag="run", mem="128M", cwd=None, extra=None):
         os.makedirs(LOGDIR, exist_ok=True)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         self.log = open(f"{LOGDIR}/{tag}-cpus{cpus}-{stamp}.log", "w")
+        cmd = ["make", "-s", "qemu", f"CPUS={cpus}", f"MEM={mem}"] + (extra or [])
+        self.t0 = time.perf_counter()
         self.p = subprocess.Popen(
-            ["make", "-s", "qemu", f"CPUS={cpus}"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, start_new_session=True)
         self.q = queue.Queue()
         self.buf = ""
@@ -22,6 +23,10 @@ class Qemu:
         self.transcript = ""
         threading.Thread(target=self._read, daemon=True).start()
 
+    def quick():
+        # GitHub Actions đặt sẵn biến CI; dùng để giảm cấu hình/lần lặp
+        return bool(os.environ.get("CI"))
+    
     def _read(self):
         for chunk in iter(lambda: self.p.stdout.read1(4096), b""):
             text = chunk.decode(errors="replace")
@@ -29,6 +34,8 @@ class Qemu:
             self.log.write(text)
             self.log.flush()
             self.q.put(text)
+        if not self.log.closed:
+            self.log.write(text)
 
     def expect(self, pattern, timeout):
         end = time.time() + timeout

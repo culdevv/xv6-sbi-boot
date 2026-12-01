@@ -13,7 +13,7 @@ def test_stress(repeat):
     all_ok = True
 
     for i in range(1, repeat + 1):
-        print(f"\n===== T15: CPUS=8, iteration {i}/{repeat} =====",
+        print(f"\n===== T10: CPUS=8, iteration {i}/{repeat} =====",
               flush=True)
 
         q = Qemu(8, "stress")
@@ -55,7 +55,7 @@ def test_stress(repeat):
                       flush=True)
 
             check(
-                f"T15 iteration {i}/{repeat}: "
+                f"T10 iteration {i}/{repeat}: "
                 f"CPUS=8, all harts online, shell prompt",
                 iteration_ok
             )
@@ -68,7 +68,7 @@ def test_stress(repeat):
             q.log.close()
 
     check(
-        f"T15 stress boot summary: {repeat} iterations",
+        f"T10 stress boot summary: {repeat} iterations",
         all_ok
     )
 
@@ -81,10 +81,10 @@ def run():
             raise ValueError("BOOT_REPEAT must be >= 1")
 
     except ValueError as e:
-        check(f"T15 invalid BOOT_REPEAT: {e}", False)
+        check(f"T10 invalid BOOT_REPEAT: {e}", False)
         return
 
-    print(f"T15: running CPUS=8 for {repeat} iterations",
+    print(f"T10: running CPUS=8 for {repeat} iterations",
           flush=True)
 
     test_stress(repeat)
