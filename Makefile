@@ -32,7 +32,9 @@ OBJS = \
   $K/plic.o \
   $K/virtio_disk.o \
   $K/sbi.o \
-
+  $K/sbitest.o
+  
+  
 # riscv64-unknown-elf- or riscv64-linux-gnu-
 # perhaps in /opt/riscv/bin
 #TOOLPREFIX = 
@@ -160,7 +162,8 @@ UPROGS=\
 	$U/_tickrate\
 	$U/_printtest\
 	$U/_spin\
-	$U/_kinfotest
+	$U/_kinfotest\
+	$U/_sbitest
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
