@@ -63,6 +63,7 @@ extern void _secondary_entry(void);
 
 static volatile int started = 0;
 static volatile int boot_hart_done = 0;
+volatile int harts_online = 0;
 // Khoi dong cac hart phu bang SBI HSM.
 static void
 start_secondary_harts(void)
@@ -137,6 +138,7 @@ main()
     fileinit();
     virtio_disk_init();
     userinit();
+    __atomic_add_fetch(&harts_online, 1, __ATOMIC_RELAXED);
 
     // Bao hieu khoi tao dung chung da hoan tat.
     __atomic_store_n(&started, 1, __ATOMIC_RELEASE);
@@ -157,6 +159,7 @@ main()
     kvminithart();
     trapinithart();
     plicinithart();
+    __atomic_add_fetch(&harts_online, 1, __ATOMIC_RELAXED);
   }
 
   scheduler();
@@ -174,6 +177,7 @@ secondary_start(uint64 hartid)
   kvminithart();
   trapinithart();
   plicinithart();
+  __atomic_add_fetch(&harts_online, 1, __ATOMIC_RELAXED);
 
   printk("hart %d starting\n", cpuid());
 
