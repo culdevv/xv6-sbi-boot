@@ -6,23 +6,25 @@
 #include "dtb.h"
 
 uint64 sbitest(uint64 op);
+uint64 bench_ecall(uint64 arg);
+
 // kinfo(what, arg)
 // Returns the requested kernel information, or -1 on error.
 uint64
 sys_kinfo(void)
 {
   int what;
-  int arg;
+  uint64 arg;
 
   argint(0, &what);
-  argint(1, &arg);
+  argaddr(1, &arg);
 
   switch (what) {
   case KINFO_NCPU:
     return __atomic_load_n(&harts_online, __ATOMIC_RELAXED);
 
   case KINFO_HARTTICKS:
-    if (arg < 0 || arg >= NCPU)
+    if (arg >= NCPU)
       return -1;
     return __atomic_load_n(&hart_ticks[arg], __ATOMIC_RELAXED);
 
@@ -31,8 +33,8 @@ sys_kinfo(void)
 
   case KINFO_SBITEST:
     return sbitest((uint64)arg);
- 
-   case KINFO_DTB:
+
+  case KINFO_DTB:
     if (arg == KINFO_DTB_VALID)
       return boot_dtb_valid;
 
@@ -51,6 +53,8 @@ sys_kinfo(void)
     default:
       return -1;
     }
+  case KINFO_BENCH_ECALL:
+    return bench_ecall(arg);
 
   default:
     return -1;

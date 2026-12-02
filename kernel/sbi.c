@@ -150,3 +150,10 @@ sbi_probe_extension(long ext_id)
 
   return ret.value != 0;
 }
+
+long
+sbi_get_spec_version(void)
+{
+  struct sbiret r = sbi_ecall(0x10, 0, 0, 0, 0, 0, 0, 0);
+  return r.error ? r.error : r.value;
+}

@@ -128,8 +128,8 @@ main()
     // Phan tich DTB truoc kinit() de tranh DTB bi bo cap phat ghi de.
     boot_dtb_valid = (dtb_parse(dtb_pa, &boot_dtb_info) == 0);
     if (boot_dtb_valid) {
-      printk("[DTB] RAM base=0x%lx size=0x%lx\n",
-             boot_dtb_info.ram_base, boot_dtb_info.ram_size);
+      printk("[DTB] RAM base=0x%lx size=0x%lx\n", boot_dtb_info.ram_base,
+             boot_dtb_info.ram_size);
       printk("[DTB] timebase-frequency=%lu Hz\n",
              boot_dtb_info.timebase_frequency);
       printk("[DTB] UART base=0x%lx\n", boot_dtb_info.uart_base);
@@ -143,7 +143,6 @@ main()
     } else {
       printk("[DTB] parse failed, dtb_pa=0x%lx\n", dtb_pa);
     }
-
 
     printk("\n");
     printk("xv6 kernel is booting\n");
