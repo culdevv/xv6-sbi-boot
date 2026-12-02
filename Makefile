@@ -160,7 +160,8 @@ UPROGS=\
 	$U/_tickrate\
 	$U/_printtest\
 	$U/_spin\
-	$U/_kinfotest
+	$U/_kinfotest\
+	$U/_hartticks
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
