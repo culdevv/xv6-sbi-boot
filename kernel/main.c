@@ -69,6 +69,19 @@ int boot_dtb_valid;
 static volatile int started = 0;
 static volatile int boot_hart_done = 0;
 volatile int harts_online = 0;
+
+// Tra ve 1 neu hartid nam trong danh sach hart cua DTB.
+// DTB khong hop le (hoac khong co hart nao) thi giu cach cu: hoi moi hart.
+static int
+hart_in_dtb(int id)
+{
+  if (!boot_dtb_valid || boot_dtb_info.hart_count == 0)
+    return 1;
+  for (uint32 k = 0; k < boot_dtb_info.hart_count; k++)
+    if (boot_dtb_info.hart_ids[k] == (uint64)id)
+      return 1;
+  return 0;
+}
 // Khoi dong cac hart phu bang SBI HSM.
 static void
 start_secondary_harts(void)
@@ -83,6 +96,9 @@ start_secondary_harts(void)
 
   for (int i = 0; i < NCPU; i++) {
     if (i == boot_id)
+      continue;
+
+    if (!hart_in_dtb(i))      // hart khong ton tai theo DTB: bo qua, khong hoi SBI
       continue;
 
     struct sbiret status = sbi_hart_get_status(i);
