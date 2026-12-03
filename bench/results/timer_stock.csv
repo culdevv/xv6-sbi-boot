@@ -1,0 +1,16 @@
+series,config,rep,value
+stock,cpus=1,1,9939
+stock,cpus=1,2,9939
+stock,cpus=1,3,9938
+stock,cpus=1,4,9936
+stock,cpus=1,5,9935
+stock,cpus=3,1,9944
+stock,cpus=3,2,9949
+stock,cpus=3,3,9949
+stock,cpus=3,4,9949
+stock,cpus=3,5,9948
+stock,cpus=8,1,9955
+stock,cpus=8,2,9956
+stock,cpus=8,3,9954
+stock,cpus=8,4,9956
+stock,cpus=8,5,9960
