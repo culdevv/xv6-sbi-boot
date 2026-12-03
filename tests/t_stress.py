@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 import os, re, time
-from lib import Qemu, check
+from lib import Qemu, check, quick
 
-try:
-    from lib import quick
-except ImportError:              # tạm thời; xoá khối này khi L4 đã merge
-    def quick():
+def quick():
         return bool(os.environ.get("CI"))
 
 BAD = re.compile(r"panic|unexpected|get_status error|sbi error")

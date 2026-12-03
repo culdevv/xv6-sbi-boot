@@ -10,12 +10,12 @@ def run():
         q.expect(r"PT_DONE", 40)
         seen = {int(x) for x in re.findall(
             r"PT (\d+) ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", q.last)}
-        check("T13 200 printf lines via SBI, none lost",
+        check("T17 200 printf lines via SBI, none lost",
               seen == set(range(200)))
 
         q.expect(r"\$ ", 10)
         q.send("echo midterm-ok\n")
-        check("T14 console input echo works",
+        check("T18 console input echo works",
               bool(q.expect(r"\n\s*midterm-ok", 10)))
     finally:
         q.close()

@@ -19,3 +19,6 @@ TAGS
 .DS_Store
 qemu.log
 test-results/*.log
+
+# Kết quả chạy test (sinh ra lại được)
+test-results/
