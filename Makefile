@@ -162,6 +162,7 @@ UPROGS=\
 	$U/_printtest\
 	$U/_spin\
 	$U/_kinfotest\
+	$U/_hartticks\
 	$U/_sbitest\
 	$U/_dtbinfo
 fs.img: mkfs/mkfs README $(UPROGS)
