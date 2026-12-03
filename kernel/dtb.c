@@ -4,14 +4,14 @@
 #include "defs.h"
 
 // FDT structure tokens.
-#define FDT_MAGIC       0xd00dfeed
-#define FDT_BEGIN_NODE  1
-#define FDT_END_NODE    2
-#define FDT_PROP        3
-#define FDT_NOP         4
-#define FDT_END         9
+#define FDT_MAGIC      0xd00dfeed
+#define FDT_BEGIN_NODE 1
+#define FDT_END_NODE   2
+#define FDT_PROP       3
+#define FDT_NOP        4
+#define FDT_END        9
 
-#define DTB_MAX_DEPTH   16
+#define DTB_MAX_DEPTH 16
 
 enum node_kind {
   NODE_OTHER,
@@ -38,9 +38,7 @@ struct node_context {
 static uint32
 read_be32(const uchar *p)
 {
-  return ((uint32)p[0] << 24) |
-         ((uint32)p[1] << 16) |
-         ((uint32)p[2] << 8) |
+  return ((uint32)p[0] << 24) | ((uint32)p[1] << 16) | ((uint32)p[2] << 8) |
          (uint32)p[3];
 }
 
@@ -94,8 +92,8 @@ read_cells(const uchar *data, uint32 count, uint64 *value)
 }
 
 static int
-find_string(const uchar *strings, uint32 strings_size,
-            uint32 nameoff, const uchar **name, uint32 *name_len)
+find_string(const uchar *strings, uint32 strings_size, uint32 nameoff,
+            const uchar **name, uint32 *name_len)
 {
   uint32 i;
 
@@ -152,12 +150,10 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
   if (total_size < 40)
     return -1;
 
-  if (struct_offset > total_size ||
-      struct_size > total_size - struct_offset)
+  if (struct_offset > total_size || struct_size > total_size - struct_offset)
     return -1;
 
-  if (strings_offset > total_size ||
-      strings_size > total_size - strings_offset)
+  if (strings_offset > total_size || strings_size > total_size - strings_offset)
     return -1;
 
   if ((struct_offset & 3) != 0)
@@ -268,8 +264,8 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
       if (next_pos < data_pos || next_pos > struct_size)
         return -1;
 
-      if (find_string(strings, strings_size, nameoff,
-                      &prop_name, &prop_name_len) < 0)
+      if (find_string(strings, strings_size, nameoff, &prop_name,
+                      &prop_name_len) < 0)
         return -1;
 
       data = structure + data_pos;
@@ -291,8 +287,7 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
           return -1;
       } else if (node->kind == NODE_MEMORY &&
                  name_equal(prop_name, prop_name_len, "reg")) {
-        uint32 cells = node->reg_address_cells +
-                       node->reg_size_cells;
+        uint32 cells = node->reg_address_cells + node->reg_size_cells;
         uint64 base_addr;
         uint64 size;
 
@@ -300,16 +295,15 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
           return -1;
 
         if (read_cells(data, node->reg_address_cells, &base_addr) < 0 ||
-            read_cells(data + node->reg_address_cells * 4,
-                       node->reg_size_cells, &size) < 0)
+            read_cells(data + node->reg_address_cells * 4, node->reg_size_cells,
+                       &size) < 0)
           return -1;
 
         info->ram_base = base_addr;
         info->ram_size = size;
         have_memory = 1;
       } else if (node->kind == NODE_CPUS &&
-                 name_equal(prop_name, prop_name_len,
-                            "timebase-frequency")) {
+                 name_equal(prop_name, prop_name_len, "timebase-frequency")) {
         if (len != 4)
           return -1;
 
@@ -319,8 +313,7 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
                  name_equal(prop_name, prop_name_len, "reg")) {
         uint64 hartid;
 
-        if (node->reg_address_cells == 0 ||
-            len < node->reg_address_cells * 4)
+        if (node->reg_address_cells == 0 || len < node->reg_address_cells * 4)
           return -1;
 
         if (read_cells(data, node->reg_address_cells, &hartid) < 0)
@@ -334,8 +327,7 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
                  name_equal(prop_name, prop_name_len, "reg")) {
         uint64 uart;
 
-        if (node->reg_address_cells == 0 ||
-            len < node->reg_address_cells * 4)
+        if (node->reg_address_cells == 0 || len < node->reg_address_cells * 4)
           return -1;
 
         if (read_cells(data, node->reg_address_cells, &uart) < 0)
@@ -359,8 +351,7 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
     }
   }
 
-  if (!saw_root || !saw_end ||
-      !have_memory || !have_timebase || !have_uart ||
+  if (!saw_root || !saw_end || !have_memory || !have_timebase || !have_uart ||
       info->hart_count == 0)
     return -1;
 

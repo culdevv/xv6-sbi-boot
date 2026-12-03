@@ -143,3 +143,5 @@ int sbi_probe_extension(long ext_id);
 /* DBCN Extension */
 long sbi_console_write(const char *buf, unsigned long len);
 #endif /* __SBI_H__ */
+
+long sbi_get_spec_version(void);
