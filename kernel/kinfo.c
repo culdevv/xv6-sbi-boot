@@ -5,6 +5,7 @@
 #include "kinfo.h"
 #include "dtb.h"
 
+uint64 sbitest(uint64 op);
 // kinfo(what, arg)
 // Returns the requested kernel information, or -1 on error.
 uint64
@@ -28,7 +29,10 @@ sys_kinfo(void)
   case KINFO_FREEPAGES:
     return kfree_count();
 
-  case KINFO_DTB:
+  case KINFO_SBITEST:
+    return sbitest((uint64)arg);
+ 
+   case KINFO_DTB:
     if (arg == KINFO_DTB_VALID)
       return boot_dtb_valid;
 
