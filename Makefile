@@ -164,6 +164,7 @@ UPROGS=\
 	$U/_spin\
 	$U/_kinfotest\
 	$U/_sbitest
+	$U/_dtbinfo
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
