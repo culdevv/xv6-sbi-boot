@@ -60,7 +60,7 @@ void            ireclaim(int);
 void*           kalloc(void);
 void            kfree(void *);
 void            kinit(void);
-
+int             kfree_count(void);
 // log.c
 void            initlog(int, struct superblock*);
 void            log_write(struct buf*);
@@ -152,6 +152,8 @@ void            uartwrite(char [], int);
 void            uartputc_sync(int);
 // main.c
 void secondary_start(uint64 hartid);
+extern volatile int harts_online;
+extern uint64 hart_ticks[];
 // vm.c
 void            kvminit(void);
 void            kvminithart(void);

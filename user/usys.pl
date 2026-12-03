@@ -45,3 +45,4 @@ entry("uptime");
 entry("sync");
 entry("halt");
 entry("gettime");
+entry("kinfo");

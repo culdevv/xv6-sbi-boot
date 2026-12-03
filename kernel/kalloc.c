@@ -80,3 +80,19 @@ kalloc(void)
     memset((char *)r, 5, PGSIZE); // fill with junk
   return (void *)r;
 }
+// Return the number of free physical memory pages.
+int
+kfree_count(void)
+{
+  int count = 0;
+  struct run *r;
+
+  acquire(&kmem.lock);
+
+  for (r = kmem.freelist; r; r = r->next)
+    count++;
+
+  release(&kmem.lock);
+
+  return count;
+}

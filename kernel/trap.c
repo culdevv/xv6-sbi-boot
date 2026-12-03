@@ -10,7 +10,7 @@
 
 struct spinlock tickslock;
 uint ticks;
-
+uint64 hart_ticks[NCPU] = {0};
 extern char trampoline[], uservec[];
 
 // in kernelvec.S, calls kerneltrap().
@@ -180,6 +180,11 @@ kerneltrap()
 void
 clockintr()
 {
+  // T6-C1: Count timer interrupts for each hart.
+  int hart = cpuid();
+  if (hart >= 0 && hart < NCPU)
+    __atomic_add_fetch(&hart_ticks[hart], 1, __ATOMIC_RELAXED);
+
   if (cpuid() == 0) {
     acquire(&tickslock);
     ticks++;

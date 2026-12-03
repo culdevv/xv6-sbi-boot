@@ -11,12 +11,14 @@ OBJS = \
   $K/spinlock.o \
   $K/string.o \
   $K/main.o \
+  $K/dtb.o \
   $K/vm.o \
   $K/proc.o \
   $K/swtch.o \
   $K/trampoline.o \
   $K/trap.o \
   $K/syscall.o \
+  $K/kinfo.o \
   $K/sysproc.o \
   $K/bio.o \
   $K/fs.o \
@@ -157,7 +159,9 @@ UPROGS=\
 	$U/_halt\
 	$U/_tickrate\
 	$U/_printtest\
-	$U/_spin
+	$U/_spin\
+	$U/_kinfotest\
+	$U/_dtbinfo
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
