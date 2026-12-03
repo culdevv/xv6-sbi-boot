@@ -27,7 +27,7 @@ int uptime(void);
 int sync(void);
 int halt(void);
 uint64 gettime(void);
-uint64 kinfo(int, int);
+uint64 kinfo(int, uint64);
 
 // ulib.c
 int stat(const char *, struct stat *);
