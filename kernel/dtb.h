@@ -20,4 +20,8 @@ struct dtb_info {
 
 int dtb_parse(uint64 dtb_addr, struct dtb_info *info);
 
+/* DTB information parsed during boot. */
+extern struct dtb_info boot_dtb_info;
+extern int boot_dtb_valid;
+
 #endif

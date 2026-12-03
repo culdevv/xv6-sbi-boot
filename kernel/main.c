@@ -63,7 +63,8 @@ main()
 extern void _secondary_entry(void);
 
 extern uint64 dtb_pa;
-static struct dtb_info boot_dtb_info;
+struct dtb_info boot_dtb_info;
+int boot_dtb_valid;
 
 static volatile int started = 0;
 static volatile int boot_hart_done = 0;
@@ -125,7 +126,8 @@ main()
     printkinit();
 
     // Phan tich DTB truoc kinit() de tranh DTB bi bo cap phat ghi de.
-    if (dtb_parse(dtb_pa, &boot_dtb_info) == 0) {
+    boot_dtb_valid = (dtb_parse(dtb_pa, &boot_dtb_info) == 0);
+    if (boot_dtb_valid) {
       printk("[DTB] RAM base=0x%lx size=0x%lx\n",
              boot_dtb_info.ram_base, boot_dtb_info.ram_size);
       printk("[DTB] timebase-frequency=%lu Hz\n",
