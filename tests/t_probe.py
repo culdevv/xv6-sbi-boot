@@ -10,7 +10,7 @@ def run():
         done = q.expect(r"SBITEST_DONE", 30)
         r = {int(a): int(b) for a, b in re.findall(r"SBITEST (\d+) (-?\d+)", q.last)}
         check("T15 SBI probe: TIME, HSM, SRST, console present",
-              all(r.get(op, 0) != 0 for op in (1, 2, 3, 4)))
+              len(r) == 8 and all(r.get(op, 0) > 0 for op in (1, 2, 3, 4)))
         check("T16 unknown SBI extension returns NOT_SUPPORTED (-2), kernel alive",
               r.get(5) == -2 and bool(done))
         check("T21 hart_start on nonexistent hart returns INVALID_PARAM (-3)",
