@@ -7,6 +7,10 @@ def check(name, ok):
     print(("PASS: " if ok else "FAIL: ") + name, flush=True)
     RESULTS.append(bool(ok))
 
+def quick():
+        # GitHub Actions đặt sẵn biến CI; dùng để giảm cấu hình/lần lặp
+    return bool(os.environ.get("CI"))
+
 class Qemu:
     def __init__(self, cpus, tag="run", mem="128M", cwd=None, extra=None):
         os.makedirs(LOGDIR, exist_ok=True)
@@ -23,9 +27,6 @@ class Qemu:
         self.transcript = ""
         threading.Thread(target=self._read, daemon=True).start()
 
-    def quick():
-        # GitHub Actions đặt sẵn biến CI; dùng để giảm cấu hình/lần lặp
-        return bool(os.environ.get("CI"))
     
     def _read(self):
         for chunk in iter(lambda: self.p.stdout.read1(4096), b""):
