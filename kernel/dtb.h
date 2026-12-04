@@ -16,6 +16,8 @@ struct dtb_info {
 
   uint32 address_cells;
   uint32 size_cells;
+
+  uint64 dtb_size;
 };
 
 int dtb_parse(uint64 dtb_addr, struct dtb_info *info);

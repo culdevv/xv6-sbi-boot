@@ -2,7 +2,7 @@
 #include "riscv.h"
 #include "dtb.h"
 #include "defs.h"
-
+#include "memlayout.h"
 // FDT structure tokens.
 #define FDT_MAGIC      0xd00dfeed
 #define FDT_BEGIN_NODE 1
@@ -164,6 +164,7 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
 
   // Clear output.
   memset(info, 0, sizeof(*info));
+  info->dtb_size = total_size;
 
   // Parse structure block.
   while (pos <= struct_size && struct_size - pos >= 4) {
@@ -360,4 +361,56 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
   info->size_cells = stack[0].size_cells;
 
   return 0;
+}
+
+#define RAM_MAX (512UL * 1024 * 1024)
+#define RAM_MIN (16UL * 1024 * 1024)
+
+uint64 phystop = PHYSTOP_DEFAULT;
+uint64 uart0_base = UART0;
+
+void
+dtb_apply(uint64 dtb_addr)
+{
+  struct dtb_info info;
+  uint64 ram_end;
+
+  // Luon bat dau bang cau hinh mac dinh.
+  phystop = PHYSTOP_DEFAULT;
+  uart0_base = UART0;
+  boot_dtb_valid = 0;
+  memset(&boot_dtb_info, 0, sizeof(boot_dtb_info));
+
+  if (dtb_parse(dtb_addr, &info) < 0)
+    return;
+
+  // Kiem tra RAM base va kich thuoc toi thieu.
+  if (info.ram_base != RAMBASE || info.ram_size < RAM_MIN)
+    return;
+
+  // Kiem tra phep cong khong bi tran so.
+  if (info.ram_size > ~0UL - info.ram_base)
+    return;
+
+  ram_end = info.ram_base + info.ram_size;
+
+  // Toan bo DTB phai nam trong RAM.
+  if (info.dtb_size == 0 ||
+      dtb_addr < info.ram_base ||
+      dtb_addr >= ram_end ||
+      info.dtb_size > ram_end - dtb_addr)
+    return;
+
+  // Gioi han RAM kernel su dung toi da 512 MiB.
+  phystop = ram_end;
+  if (phystop > RAMBASE + RAM_MAX)
+    phystop = RAMBASE + RAM_MAX;
+
+  // Chi chap nhan UART co dia chi can hang trang.
+  if (info.uart_base != 0 &&
+      (info.uart_base % PGSIZE) == 0)
+    uart0_base = info.uart_base;
+
+  boot_dtb_info = info;
+  boot_dtb_valid = 1;
 }

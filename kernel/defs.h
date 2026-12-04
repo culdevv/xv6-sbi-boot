@@ -187,3 +187,7 @@ void            virtio_disk_intr(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x) / sizeof((x)[0]))
+extern uint64 phystop;
+extern uint64 uart0_base;
+
+void dtb_apply(uint64 dtb_addr);
