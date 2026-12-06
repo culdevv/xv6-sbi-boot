@@ -8,7 +8,8 @@
 #include "spinlock.h"
 #include "riscv.h"
 #include "defs.h"
-
+#include "dtb.h"
+extern uint64 dtb_pa;
 void freerange(void *pa_start, void *pa_end);
 
 extern char end[]; // first address after kernel.
@@ -26,8 +27,38 @@ struct {
 void
 kinit()
 {
+  uint64 lo;
+  uint64 hi;
+  uint64 dtb_start;
+  uint64 dtb_end;
+
   initlock(&kmem.lock, "kmem");
-  freerange(end, (void *)PHYSTOP);
+
+  lo = PGROUNDUP((uint64)end);
+  hi = phystop;
+
+  if (lo >= hi)
+    panic("kinit: invalid memory range");
+
+  // Neu DTB nam trong vung RAM kernel quan ly,
+  // bo qua cac page chua DTB.
+  if (boot_dtb_valid && boot_dtb_info.dtb_size > 0) {
+    dtb_start = PGROUNDDOWN(dtb_pa);
+    dtb_end = PGROUNDUP(dtb_pa + boot_dtb_info.dtb_size);
+
+    if (dtb_start < hi && dtb_end > lo) {
+      if (dtb_start > lo)
+        freerange((void *)lo, (void *)dtb_start);
+
+      if (dtb_end < hi)
+        freerange((void *)dtb_end, (void *)hi);
+
+      return;
+    }
+  }
+
+  // DTB khong hop le hoac khong giao voi vung cap phat.
+  freerange((void *)lo, (void *)hi);
 }
 
 void
@@ -48,8 +79,10 @@ kfree(void *pa)
 {
   struct run *r;
 
-  if (((uint64)pa % PGSIZE) != 0 || (char *)pa < end || (uint64)pa >= PHYSTOP)
-    panic("kfree");
+if (((uint64)pa % PGSIZE) != 0 ||
+    (char *)pa < end ||
+    (uint64)pa >= phystop)
+      panic("kfree");
 
   // Fill with junk to catch dangling refs.
   memset(pa, 1, PGSIZE);

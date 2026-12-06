@@ -141,8 +141,8 @@ main()
     consoleinit();
     printkinit();
 
-    // Phan tich DTB truoc kinit() de tranh DTB bi bo cap phat ghi de.
-    boot_dtb_valid = (dtb_parse(dtb_pa, &boot_dtb_info) == 0);
+    /** Phan tich DTB truoc kinit() de tranh DTB bi bo cap phat ghi de.
+    boot_dtb_valid = (dtb_parse(dtb_pa, &boot_dtb_info) == 0);**/
     if (boot_dtb_valid) {
       printk("[DTB] RAM base=0x%lx size=0x%lx\n", boot_dtb_info.ram_base,
              boot_dtb_info.ram_size);
