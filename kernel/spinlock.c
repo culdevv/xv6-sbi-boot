@@ -21,7 +21,8 @@ initlock(struct spinlock *lk, char *name)
 void
 acquire(struct spinlock *lk)
 {
-  push_off(); // disable interrupts to avoid deadlock.
+  // Tắt ngắt và ghi nhận trạng thái ngắt để tránh deadlock do ngắt lồng nhau.
+  push_off();
   if (holding(lk))
     panic("acquire");
 
@@ -34,10 +35,11 @@ acquire(struct spinlock *lk)
   // the C compiler and the processor to not move loads or stores
   // past this point, to ensure that the critical section's memory
   // references happen strictly after the lock is acquired.
+  // Chờ đến khi lấy được khóa bằng phép trao đổi nguyên tử với thứ tự acquire.
   while (__atomic_exchange_n(&lk->locked, 1, __ATOMIC_ACQUIRE) != 0)
     ;
 
-  // Record info about lock acquisition for holding() and debugging.
+  // Ghi nhận hart đang giữ khóa để phục vụ holding() và gỡ lỗi.
   lk->cpu = mycpu();
 }
 
@@ -47,7 +49,7 @@ release(struct spinlock *lk)
 {
   if (!holding(lk))
     panic("release");
-
+  // Xóa thông tin hart sở hữu trước khi công bố trạng thái khóa đã mở.
   lk->cpu = 0;
 
   // Release the lock, equivalent to lk->locked = 0.
@@ -70,6 +72,8 @@ release(struct spinlock *lk)
   //
   // On RISC-V, this generates a fence instruction before the store:
   //   fence rw,w
+  // Release bảo đảm các thao tác trong vùng tới hạn được công bố
+  // trước khi hart khác lấy được khóa.
   __atomic_store_n(&lk->locked, 0, __ATOMIC_RELEASE);
 
   pop_off();
@@ -97,8 +101,11 @@ push_off(void)
   uint64 flags = rc_sstatus(SSTATUS_SIE);
   int old = !!(flags & SSTATUS_SIE);
 
+  // Chỉ lưu trạng thái ngắt ban đầu ở lần push_off() đầu tiên.
   if (mycpu()->noff == 0)
     mycpu()->intena = old;
+
+  // Đếm số lần tắt ngắt lồng nhau trên hart hiện tại.
   mycpu()->noff += 1;
 }
 
@@ -110,6 +117,8 @@ pop_off(void)
     panic("pop_off - interruptible");
   if (c->noff < 1)
     panic("pop_off");
+  // Giảm mức lồng nhau; chỉ khôi phục ngắt khi đã thoát khỏi
+  // tất cả các vùng yêu cầu tắt ngắt và trước đó ngắt được bật.
   c->noff -= 1;
   if (c->noff == 0 && c->intena)
     intr_on();
