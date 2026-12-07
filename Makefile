@@ -166,6 +166,7 @@ UPROGS=\
 	$U/_hartticks\
 	$U/_sbitest\
 	$U/_dtbinfo\
+	$U/_dtbtest\
 	$U/_ecallbench
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

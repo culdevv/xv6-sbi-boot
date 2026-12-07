@@ -32,7 +32,7 @@ main()
     userinit();         // first user process
 
     __atomic_store_n(&started, 1, __ATOMIC_RELEASE);
-  } 
+  }
 
   else {
     while (__atomic_load_n(&started, __ATOMIC_ACQUIRE) == 0)
@@ -70,63 +70,76 @@ static volatile int started = 0;
 static volatile int boot_hart_done = 0;
 volatile int harts_online = 0;
 
-// Tra ve 1 neu hartid nam trong danh sach hart cua DTB.
-// DTB khong hop le (hoac khong co hart nao) thi giu cach cu: hoi moi hart.
-static int
-hart_in_dtb(int id)
+
+// Khoi dong mot hart phu bang SBI HSM.
+static void
+start_one_hart(uint64 hartid, int boot_id)
 {
-  if (!boot_dtb_valid || boot_dtb_info.hart_count == 0)
-    return 1;
-  for (uint32 k = 0; k < boot_dtb_info.hart_count; k++)
-    if (boot_dtb_info.hart_ids[k] == (uint64)id)
-      return 1;
-  return 0;
+  if (hartid >= NCPU) {
+    printk("hart %lu skipped: no kernel stack\n", hartid);
+    return;
+  }
+
+  if (hartid == (uint64)boot_id)
+    return;
+
+  struct sbiret status = sbi_hart_get_status(hartid);
+
+  if (status.error != SBI_SUCCESS) {
+    printk("hart %lu: get_status error %d\n",
+           hartid, (int)status.error);
+    return;
+  }
+
+  if (status.value == SBI_HSM_STATE_STARTED) {
+    printk("hart %lu is already started\n", hartid);
+    return;
+  }
+
+  if (status.value != SBI_HSM_STATE_STOPPED) {
+    printk("hart %lu is not stopped, state=%d\n",
+           hartid, (int)status.value);
+    return;
+  }
+
+  __sync_synchronize();
+  struct sbiret ret =
+      sbi_hart_start(hartid, (uint64)_secondary_entry, 0);
+
+  if (ret.error == SBI_SUCCESS) {
+    printk("hart %lu start request succeeded\n", hartid);
+  } else if (ret.error == SBI_ERR_ALREADY_AVAILABLE ||
+             ret.error == SBI_ERR_ALREADY_STARTED) {
+    printk("hart %lu already available or started\n", hartid);
+  } else {
+    printk("hart %lu start failed, error=%d\n",
+           hartid, (int)ret.error);
+  }
 }
 // Khoi dong cac hart phu bang SBI HSM.
+// Khoi dong cac hart phu theo danh sach DTB, fallback neu DTB loi.
 static void
 start_secondary_harts(void)
 {
   int boot_id = cpuid();
 
-  // Kiem tra OpenSBI co ho tro HSM khong.
   if (!sbi_probe_extension(SBI_EXT_HSM)) {
     printk("HSM extension is not supported\n");
     return;
   }
 
-  for (int i = 0; i < NCPU; i++) {
-    if (i == boot_id)
-      continue;
+  if (boot_dtb_valid && boot_dtb_info.hart_count > 0) {
+    printk("[HSM] Starting harts from DTB list\n");
 
-    if (!hart_in_dtb(i))      // hart khong ton tai theo DTB: bo qua, khong hoi SBI
-      continue;
-
-    struct sbiret status = sbi_hart_get_status(i);
-
-    if (status.error != SBI_SUCCESS) {
-      printk("hart %d: get_status error %d\n", i, (int)status.error);
-      continue;
+    for (uint32 k = 0; k < boot_dtb_info.hart_count; k++) {
+      uint64 hartid = boot_dtb_info.hart_ids[k];
+      start_one_hart(hartid, boot_id);
     }
+  } else {
+    printk("[HSM] DTB unavailable, using fallback hart list\n");
 
-    if (status.value == SBI_HSM_STATE_STARTED) {
-      printk("hart %d is already started\n", i);
-      continue;
-    }
-
-    if (status.value != SBI_HSM_STATE_STOPPED) {
-      printk("hart %d is not stopped, state=%d\n", i, (int)status.value);
-      continue;
-    }
-
-    struct sbiret ret = sbi_hart_start(i, (uint64)_secondary_entry, 0);
-
-    if (ret.error == SBI_SUCCESS) {
-      printk("hart %d start request succeeded\n", i);
-    } else if (ret.error == SBI_ERR_ALREADY_AVAILABLE ||
-               ret.error == SBI_ERR_ALREADY_STARTED) {
-      printk("hart %d already available or started\n", i);
-    } else {
-      printk("hart %d start failed, error=%d\n", i, (int)ret.error);
+    for (uint64 hartid = 0; hartid < NCPU; hartid++) {
+      start_one_hart(hartid, boot_id);
     }
   }
 }
@@ -140,9 +153,9 @@ main()
   if (__sync_lock_test_and_set(&boot_hart_done, 1) == 0) {
     consoleinit();
     printkinit();
+    dtb_selftest_init(dtb_pa);
 
-    /** Phan tich DTB truoc kinit() de tranh DTB bi bo cap phat ghi de.
-    boot_dtb_valid = (dtb_parse(dtb_pa, &boot_dtb_info) == 0);**/
+
     if (boot_dtb_valid) {
       printk("[DTB] RAM base=0x%lx size=0x%lx\n", boot_dtb_info.ram_base,
              boot_dtb_info.ram_size);
