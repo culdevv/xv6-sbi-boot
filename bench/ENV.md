@@ -7,3 +7,5 @@
 - **Toolchain GCC:** riscv64-linux-gnu-gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 - **New Kernel Commit (xv6-sbi-boot):** 1cdf5da
 - **Stock Kernel Commit (../xv6-stock):** f780d78
+- **Final Run Commit (main):** d6be6c9
+- **UART Worktree Commit:** d6be6c9
