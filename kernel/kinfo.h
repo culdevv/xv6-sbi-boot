@@ -8,6 +8,7 @@
 #define KINFO_SBITEST     3
 #define KINFO_BENCH_ECALL 4
 #define KINFO_DTB         5
+#define KINFO_DTB_SELFTEST 6
 
 // kinfo(KINFO_DTB, arg) selectors.
 #define KINFO_DTB_VALID    0

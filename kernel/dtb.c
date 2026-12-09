@@ -3,6 +3,7 @@
 #include "dtb.h"
 #include "defs.h"
 #include "memlayout.h"
+#include "spinlock.h"
 // FDT structure tokens.
 #define FDT_MAGIC      0xd00dfeed
 #define FDT_BEGIN_NODE 1
@@ -12,6 +13,10 @@
 #define FDT_END        9
 
 #define DTB_MAX_DEPTH 16
+static struct spinlock dtblock;
+static uchar dtb_saved[DTB_SELFTEST_MAX_SIZE];
+static uint32 dtb_saved_size;
+static int dtb_saved_valid;
 
 enum node_kind {
   NODE_OTHER,
@@ -41,7 +46,14 @@ read_be32(const uchar *p)
   return ((uint32)p[0] << 24) | ((uint32)p[1] << 16) | ((uint32)p[2] << 8) |
          (uint32)p[3];
 }
-
+static void
+write_be32(uchar *p, uint32 value)
+{
+  p[0] = (uchar)(value >> 24);
+  p[1] = (uchar)(value >> 16);
+  p[2] = (uchar)(value >> 8);
+  p[3] = (uchar)value;
+}
 static uint32
 align4(uint32 value)
 {
@@ -362,7 +374,89 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
 
   return 0;
 }
+void
+dtb_selftest_init(uint64 dtb_addr)
+{
+  initlock(&dtblock, "dtblock");
 
+  dtb_saved_valid = 0;
+  dtb_saved_size = 0;
+
+  if (!boot_dtb_valid || dtb_addr == 0)
+    return;
+
+  if (boot_dtb_info.dtb_size < 40 ||
+      boot_dtb_info.dtb_size > DTB_SELFTEST_MAX_SIZE)
+    return;
+
+  dtb_saved_size = (uint32)boot_dtb_info.dtb_size;
+  memmove(dtb_saved, (const void *)dtb_addr, dtb_saved_size);
+
+  __sync_synchronize();
+  dtb_saved_valid = 1;
+}
+int
+dtb_selftest(int op)
+{
+  struct dtb_info info;
+  uint32 old_value;
+  uchar old_byte;
+  int ret;
+
+  acquire(&dtblock);
+
+  if (!dtb_saved_valid) {
+    release(&dtblock);
+    return -2;
+  }
+
+  switch (op) {
+  case 10:
+    // Corrupt FDT magic.
+    old_byte = dtb_saved[0];
+    dtb_saved[0] ^= 0xff;
+    ret = dtb_parse((uint64)dtb_saved, &info);
+    dtb_saved[0] = old_byte;
+    break;
+
+  case 11:
+    // Make totalsize smaller than the FDT header.
+    old_value = read_be32(dtb_saved + 4);
+    write_be32(dtb_saved + 4, 20);
+    ret = dtb_parse((uint64)dtb_saved, &info);
+    write_be32(dtb_saved + 4, old_value);
+    break;
+
+  case 12:
+    // Move structure block outside the DTB.
+    old_value = read_be32(dtb_saved + 8);
+    write_be32(dtb_saved + 8, dtb_saved_size);
+    ret = dtb_parse((uint64)dtb_saved, &info);
+    write_be32(dtb_saved + 8, old_value);
+    break;
+
+  case 13:
+    // Truncate structure block halfway.
+    old_value = read_be32(dtb_saved + 36);
+    write_be32(dtb_saved + 36, old_value / 2);
+    ret = dtb_parse((uint64)dtb_saved, &info);
+    write_be32(dtb_saved + 36, old_value);
+    break;
+
+  case 14:
+    // Original, unmodified DTB must be accepted.
+    ret = dtb_parse((uint64)dtb_saved, &info);
+    release(&dtblock);
+    return ret == 0 ? 0 : 1;
+
+  default:
+    release(&dtblock);
+    return -1;
+  }
+
+  release(&dtblock);
+  return ret < 0 ? 1 : 0;
+}
 #define RAM_MAX (512UL * 1024 * 1024)
 #define RAM_MIN (16UL * 1024 * 1024)
 

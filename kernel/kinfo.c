@@ -55,6 +55,8 @@ sys_kinfo(void)
     }
   case KINFO_BENCH_ECALL:
     return bench_ecall(arg);
+  case KINFO_DTB_SELFTEST:
+    return dtb_selftest((int)arg);
 
   default:
     return -1;
