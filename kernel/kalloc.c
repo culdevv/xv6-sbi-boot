@@ -19,6 +19,8 @@ struct run {
   struct run *next;
 };
 
+// kmem.lock bảo vệ mọi thao tác truy cập danh sách trang nhớ còn trống (freelist).
+// Mọi thao tác thêm hoặc lấy trang khỏi freelist phải giữ khóa này.
 struct {
   struct spinlock lock;
   struct run *freelist;
@@ -40,8 +42,8 @@ kinit()
   if (lo >= hi)
     panic("kinit: invalid memory range");
 
-  // Neu DTB nam trong vung RAM kernel quan ly,
-  // bo qua cac page chua DTB.
+  // Các trang chứa DTB được dành riêng, không được đưa vào freelist.
+  // Chỉ giải phóng các vùng RAM nằm trước và sau vùng DTB.
   if (boot_dtb_valid && boot_dtb_info.dtb_size > 0) {
     dtb_start = PGROUNDDOWN(dtb_pa);
     dtb_end = PGROUNDUP(dtb_pa + boot_dtb_info.dtb_size);
@@ -88,7 +90,7 @@ if (((uint64)pa % PGSIZE) != 0 ||
   memset(pa, 1, PGSIZE);
 
   r = (struct run *)pa;
-
+  // Giữ khóa khi đưa trang trở lại freelist.
   acquire(&kmem.lock);
   r->next = kmem.freelist;
   kmem.freelist = r;
@@ -102,7 +104,7 @@ void *
 kalloc(void)
 {
   struct run *r;
-
+  // Giữ khóa khi lấy trang khỏi freelist để tránh cấp phát trùng trang.
   acquire(&kmem.lock);
   r = kmem.freelist;
   if (r)

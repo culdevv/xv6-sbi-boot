@@ -66,8 +66,14 @@ extern uint64 dtb_pa;
 struct dtb_info boot_dtb_info;
 int boot_dtb_valid;
 
+// started chỉ được công bố sau khi khởi tạo tài nguyên chung hoàn tất.
+// Các hart còn lại phải chờ started bằng acquire trước khi sử dụng tài nguyên chung.
 static volatile int started = 0;
+
+// Cờ bảo đảm chỉ một hart được chọn để khởi tạo hệ thống.
 static volatile int boot_hart_done = 0;
+
+// Số hart đã hoàn thành phần khởi tạo và đi vào hoạt động.
 volatile int harts_online = 0;
 
 
@@ -149,7 +155,7 @@ start_secondary_harts(void)
 void
 main()
 {
-  // Chi mot hart duoc phep khoi tao tai nguyen dung chung.
+  // Phép trao đổi nguyên tử bảo đảm chỉ một hart nhận quyền khởi tạo tài nguyên chung.
   if (__sync_lock_test_and_set(&boot_hart_done, 1) == 0) {
     consoleinit();
     printkinit();
@@ -193,7 +199,8 @@ main()
     userinit();
     __atomic_add_fetch(&harts_online, 1, __ATOMIC_RELAXED);
 
-    // Bao hieu khoi tao dung chung da hoan tat.
+    // Release công bố kết quả khởi tạo để các hart khác nhìn thấy
+    // đầy đủ tài nguyên chung thông qua thao tác acquire tương ứng.
     __atomic_store_n(&started, 1, __ATOMIC_RELEASE);
 
     printk("boot hart %d initialized\n", cpuid());
@@ -202,7 +209,7 @@ main()
     // Khoi dong cac hart phu.
     start_secondary_harts();
   } else {
-    // Hart khac cho boot hart khoi tao tai nguyen dung chung.
+    // Acquire bảo đảm hart này chỉ tiếp tục sau khi thấy khởi tạo chung hoàn tất.
     while (__atomic_load_n(&started, __ATOMIC_ACQUIRE) == 0)
       ;
 
@@ -223,7 +230,8 @@ secondary_start(uint64 hartid)
 {
   w_tp(hartid);
 
-  // Cho boot hart khoi tao xong tai nguyen dung chung.
+  // Chờ boot hart công bố hoàn tất khởi tạo trước khi sử dụng tài nguyên chung.
+  // Acquire bảo đảm các thao tác khởi tạo trước release được nhìn thấy tại đây.
   while (__atomic_load_n(&started, __ATOMIC_ACQUIRE) == 0)
     ;
 

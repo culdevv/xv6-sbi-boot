@@ -13,9 +13,19 @@
 #define FDT_END        9
 
 #define DTB_MAX_DEPTH 16
+
+// Khóa bảo vệ bản sao DTB dùng chung trong quá trình kiểm thử.
+// Mọi thao tác đọc, sửa tạm và khôi phục dữ liệu dtb_saved
+// trong dtb_selftest() đều phải được thực hiện khi đang giữ khóa.
 static struct spinlock dtblock;
+
+// Bản sao DTB gốc, dùng để kiểm thử khả năng phát hiện dữ liệu không hợp lệ.
 static uchar dtb_saved[DTB_SELFTEST_MAX_SIZE];
+
+// Kích thước thực tế của bản sao DTB.
 static uint32 dtb_saved_size;
+
+// Chỉ bằng 1 khi bản sao DTB đã được khởi tạo và có thể sử dụng.
 static int dtb_saved_valid;
 
 enum node_kind {
@@ -374,27 +384,33 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
 
   return 0;
 }
+// Khởi tạo khóa và tạo bản sao DTB phục vụ kiểm thử.
+// Hàm này được gọi trong quá trình khởi tạo của boot hart,
+// trước khi các hart phụ được phép tiếp tục chạy.
 void
 dtb_selftest_init(uint64 dtb_addr)
 {
   initlock(&dtblock, "dtblock");
 
+  // Mặc định bản sao chưa hợp lệ cho đến khi sao chép thành công.
   dtb_saved_valid = 0;
   dtb_saved_size = 0;
-
   if (!boot_dtb_valid || dtb_addr == 0)
     return;
 
   if (boot_dtb_info.dtb_size < 40 ||
       boot_dtb_info.dtb_size > DTB_SELFTEST_MAX_SIZE)
     return;
-
+  // Sao chép DTB gốc vào vùng nhớ riêng để không làm thay đổi DTB ban đầu.
   dtb_saved_size = (uint32)boot_dtb_info.dtb_size;
   memmove(dtb_saved, (const void *)dtb_addr, dtb_saved_size);
 
+  // Bảo đảm dữ liệu bản sao được ghi xong trước khi đánh dấu hợp lệ.
   __sync_synchronize();
   dtb_saved_valid = 1;
 }
+// Kiểm thử DTB bằng cách cố ý sửa tạm bản sao dùng chung.
+// dtblock bảo đảm các hart không thể đồng thời sửa cùng một bản sao.
 int
 dtb_selftest(int op)
 {
@@ -402,14 +418,14 @@ dtb_selftest(int op)
   uint32 old_value;
   uchar old_byte;
   int ret;
-
+  // Giữ khóa trong toàn bộ quá trình sửa tạm, phân tích và khôi phục DTB.
   acquire(&dtblock);
 
   if (!dtb_saved_valid) {
     release(&dtblock);
     return -2;
   }
-
+  // Mỗi phép thử phải khôi phục dữ liệu gốc trước khi nhả khóa.
   switch (op) {
   case 10:
     // Corrupt FDT magic.
