@@ -6,7 +6,7 @@ def stats(vals):
     sd = math.sqrt(sum((x - m) ** 2 for x in vals) / (len(vals) - 1)) if len(vals) > 1 else 0.0
     return m, sd
 
-def run_qemu(workdir, cpus, cmd=None, timeout=30):
+def run_qemu(workdir, cpus, cmd=None, timeout=60):
     t0 = time.perf_counter()
     p = subprocess.Popen(
         ["make", "qemu", f"CPUS={cpus}"],
@@ -31,7 +31,8 @@ def run_qemu(workdir, cpus, cmd=None, timeout=30):
                     break
                 p.stdin.write(cmd + "\n")
                 p.stdin.flush()
-            if cmd and ("DONE" in out or "TICKRATE_MILLIHZ" in out) and out.endswith("$ "):
+            # [SỬA 1] Thêm điều kiện kết thúc cho printbench
+            if cmd and ("DONE" in out or "TICKRATE_MILLIHZ" in out or "PRINTBENCH_CPS" in out) and out.endswith("$ "):
                 break
             if time.perf_counter() - t0 > timeout:
                 break
@@ -47,15 +48,18 @@ def run_qemu(workdir, cpus, cmd=None, timeout=30):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["timer", "boot", "ecall"])
-    ap.add_argument("--series", choices=["new", "stock"], default="new")
+    # [SỬA 2] Thêm "printf" vào mode, mở rộng --series và thêm --cwd
+    ap.add_argument("mode", choices=["timer", "boot", "ecall", "printf"])
+    ap.add_argument("--series", default="new")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--cpus", default="1,3,8")
+    ap.add_argument("--cwd", default=None)
     args = ap.parse_args()
 
-    workdir = "." if args.series == "new" else "../xv6-stock"
+    # [SỬA 3] Ưu tiên --cwd nếu có, và đặt tên file CSV riêng cho printf
+    workdir = args.cwd if args.cwd else ("." if args.series == "new" else "../xv6-stock")
     os.makedirs("bench/results", exist_ok=True)
-    out_csv = f"bench/results/{args.mode}_{args.series}.csv"
+    out_csv = "bench/results/printf.csv" if args.mode == "printf" else f"bench/results/{args.mode}_{args.series}.csv"
     rows = []
 
     if args.mode == "boot":
@@ -93,9 +97,24 @@ def main():
             m, sd = stats(vals)
             print(f"[ecall {args.series} kind={kind}] mean={m:.2f} ns/call, std={sd:.2f} ns/call")
 
-    with open(out_csv, "w", newline="") as f:
+    # [SỬA 4] Thêm nhánh đo tốc độ printf (ký tự/giây) trên CPUS=1
+    elif args.mode == "printf":
+        vals = []
+        for r in range(1, args.reps + 1):
+            _, out = run_qemu(workdir, 1, cmd="printbench")
+            m_obj = re.search(r"PRINTBENCH_CPS\s+(\d+)", out)
+            val = int(m_obj.group(1))
+            vals.append(val)
+            rows.append([args.series, "cpus=1", r, val])
+        m, sd = stats(vals)
+        print(f"[printf {args.series} cpus=1] mean={m:.2f} chars/s, std={sd:.2f} chars/s")
+
+    # Ghi nối tiếp nếu là printf.csv đã tồn tại, còn lại ghi đè như cũ
+    is_append = (args.mode == "printf" and os.path.exists(out_csv))
+    with open(out_csv, "a" if is_append else "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["series", "config", "rep", "value"])
+        if not is_append:
+            w.writerow(["series", "config", "rep", "value"])
         w.writerows(rows)
     print(f"Saved -> {out_csv}")
 
