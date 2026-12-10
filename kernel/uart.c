@@ -10,13 +10,14 @@
 #include "sleeplock.h"
 #include "proc.h"
 #include "defs.h"
-#include "sbi.h" // [T4-B3] Khai bao thu vien SBI
+#include "sbi.h"
 
 // the UART control registers are memory-mapped
-// at address UART0. this macro returns the
-// address of one of the registers.
+// at address UART0 (hoặc uart0_base nếu T7-C1 đã merge).
 #define Reg(reg) ((volatile unsigned char *)(uart0_base + (reg)))
-#define ReadReg(reg)     (*(Reg(reg)))
+
+#define ReadReg(reg) (*(Reg(reg)))
+
 #define WriteReg(reg, v) (*(Reg(reg)) = (v))
 
 // the UART control registers.
@@ -39,8 +40,12 @@
 #define LSR_TX_IDLE     (1 << 5) // THR can accept another character to send
 
 // for sending threads to serialize their writes
-static struct sleeplock uart_tx_lock;
-// [T4-B3] Da xoa tx_chan vi khong con cho ngat TX phan cung
+static struct sleeplock tx_lock;
+
+#ifdef CONSOLE_UART
+// Dùng cho nhánh benchmark CONSOLE=uart (ngắt truyền TX đánh thức tiến trình)
+static int tx_chan;
+#endif
 
 extern volatile int panicking; // from printk.c
 extern volatile int panicked;  // from printk.c
@@ -67,31 +72,38 @@ uartinit(void)
   // reset and enable FIFOs.
   WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
 
-  // [T4-B3] Chi bat ngat nhan (RX) cho ban phim, tat ngat truyen (TX)
+#ifdef CONSOLE_UART
+  // Nhánh UART trực tiếp: bật cả ngắt truyền (TX) và ngắt nhận (RX)
+  WriteReg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
+#else
+  // Nhánh SBI (mặc định): chỉ bật ngắt nhận (RX), tắt ngắt truyền (TX)
   WriteReg(IER, IER_RX_ENABLE);
+#endif
 
-  initsleeplock(&uart_tx_lock, "uart");
+  initsleeplock(&tx_lock, "uart");
 }
 
-// transmit buf[] to the console via SBI.
+#ifdef CONSOLE_UART
+// ---- Đường UART trực tiếp (mã gốc của xv6, chỉ dùng để benchmark) ----
 void
 uartwrite(char buf[], int n)
 {
-  // acquiresleep(     // test 15-11
-  //   &uart_tx_lock); // [T4-B3] Giu khoa de cac tien trinh khong in de chu nhau
+  acquiresleep(&tx_lock);
 
-  for (int i = 0; i < n; i++) {
-    sbi_putchar(
-      buf
-        [i]); // [T4-B3] Gui tung byte qua OpenSBI thay vi ghi MMIO THR + sleep()
+  int i = 0;
+  while (i < n) {
+    sleep_prepare(&tx_chan);
+    if (ReadReg(LSR) & LSR_TX_IDLE) {
+      WriteReg(THR, buf[i]);
+      i += 1;
+    } else {
+      sleep();
+    }
   }
 
-  // releasesleep(&uart_tx_lock); // test 15-11
+  releasesleep(&tx_lock);
 }
 
-// write a byte to the console without using
-// interrupts, for use by kernel printk() and
-// to echo characters.
 void
 uartputc_sync(int c)
 {
@@ -103,12 +115,46 @@ uartputc_sync(int c)
       ;
   }
 
-  sbi_putchar(
-    c); // [T4-B3] Xuat dong bo qua OpenSBI thay vi doi LSR_TX_IDLE & ghi THR
+  // wait for UART to set Transmit Holding Empty in LSR.
+  while ((ReadReg(LSR) & LSR_TX_IDLE) == 0)
+    ;
+  WriteReg(THR, c);
 
   if (panicking == 0)
     pop_off();
 }
+
+#else
+// ---- Đường SBI (mặc định) ----
+void
+uartwrite(char buf[], int n)
+{
+  acquiresleep(&tx_lock);
+
+  for (int i = 0; i < n; i++) {
+    sbi_putchar(buf[i]);
+  }
+
+  releasesleep(&tx_lock);
+}
+
+void
+uartputc_sync(int c)
+{
+  if (panicking == 0)
+    push_off();
+
+  if (panicked) {
+    for (;;)
+      ;
+  }
+
+  sbi_putchar(c);
+
+  if (panicking == 0)
+    pop_off();
+}
+#endif
 
 // try to read one input character from the UART.
 // return -1 if none is waiting.
@@ -123,14 +169,20 @@ uartgetc(void)
   }
 }
 
-// handle a uart interrupt, raised because input has arrived.
+// handle a uart interrupt, raised because input has arrived,
+// or (in CONSOLE_UART mode) the uart is ready for more output.
 // called from devintr().
 void
 uartintr(void)
 {
   ReadReg(ISR); // acknowledge the interrupt
 
-  // [T4-B3] Da bo phan danh thuc tx_chan vi output khong dung ngat TX UART nua
+#ifdef CONSOLE_UART
+  if (ReadReg(LSR) & LSR_TX_IDLE) {
+    // UART finished transmitting; wake up sending thread.
+    wakeup(&tx_chan);
+  }
+#endif
 
   // read and process incoming characters, if any.
   while (1) {

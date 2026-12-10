@@ -93,6 +93,10 @@ endif
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
 endif
+CONSOLE ?= sbi
+ifeq ($(CONSOLE),uart)
+CFLAGS += -DCONSOLE_UART
+endif
 
 LDFLAGS = -z max-page-size=4096
 
@@ -167,7 +171,8 @@ UPROGS=\
 	$U/_sbitest\
 	$U/_dtbinfo\
 	$U/_dtbtest\
-	$U/_ecallbench
+	$U/_ecallbench\
+	$U/_printbench
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
