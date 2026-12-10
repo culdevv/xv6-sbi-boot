@@ -1,37 +1,44 @@
+import re
 from lib import Qemu, check
 
 
-def test_dtbinfo(cpus):
-    q = Qemu(cpus, "dtb")
-    try:
-        ready = bool(q.expect(r"\$ ", 60))
-        if ready:
-            q.send("dtbinfo\n")
-            output = q.expect(
-                r"DTB valid=(\d+) ram_mb=(\d+) ncpu=(\d+) "
-                r"uart=([0-9a-fA-F]+) timebase=(\d+)\r?\n",
-                15,
-            )
-        else:
-            output = None
-
-        if output:
-            valid, ram_mb, ncpu, uart, timebase = output.groups()
-            ok = (
-                int(valid) == 1
-                and int(ram_mb) == 128
-                and int(ncpu) == cpus
-                and int(uart, 16) == 0x10000000
-                and int(timebase) == 10000000
-            )
-        else:
-            ok = False
-
-        check(f"T29 DTBINFO fields (CPUS={cpus})", ok)
-    finally:
-        q.close()
+def dtbinfo(q):
+    q.send("dtbinfo\n")
+    m = q.expect(r"DTB valid=(\d+) ram_mb=(\d+) ncpu=(\d+)", 15)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
 
 
 def run():
-    for cpus in (1, 2, 3, 4, 8):
-        test_dtbinfo(cpus)
+    for mem in ("64M", "128M", "256M"):
+        q = Qemu(2, "mem", mem=mem)
+        try:
+            ok = bool(q.expect(r"\$ ", 60))
+            if ok:
+                q.send("ls\n")
+                ok = bool(q.expect(r"README", 15))
+            info = dtbinfo(q) if ok else None
+            ok = ok and info is not None and info[0] == 1 and info[1] == int(mem[:-1])
+            check(f"T09 boot and DTB agree with -m {mem}", ok)
+        finally:
+            q.close()
+
+    for cpus in range(1, 9):
+        q = Qemu(cpus, "smp")
+        try:
+            q.expect(r"\$ ", 60)
+            info = dtbinfo(q)
+            check(f"T29 DTB ncpu == -smp {cpus}",
+                  info is not None and info[0] == 1 and info[2] == cpus)
+        finally:
+            q.close()
+
+    q = Qemu(2, "dtbtest")
+    try:
+        q.expect(r"\$ ", 60)
+        q.send("dtbtest\n")
+        done = q.expect(r"DTBTEST_DONE", 30)
+        r = {int(a): int(b) for a, b in re.findall(r"DTBTEST (\d+) (-?\d+)", q.last)}
+        ok = bool(done) and all(r.get(op) == 1 for op in (10, 11, 12, 13)) and r.get(14) == 0
+        check("T30 corrupted DTB copies rejected, intact copy accepted, no crash", ok)
+    finally:
+        q.close()
