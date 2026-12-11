@@ -25,18 +25,19 @@ class Qemu:
         self.buf = ""
         self.last = ""
         self.transcript = ""
-        threading.Thread(target=self._read, daemon=True).start()
-
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
     
     def _read(self):
         for chunk in iter(lambda: self.p.stdout.read1(4096), b""):
             text = chunk.decode(errors="replace")
             self.transcript += text
-            self.log.write(text)
-            self.log.flush()
+            try:
+                self.log.write(text)
+                self.log.flush()
+            except ValueError:      # log đã đóng: bỏ qua, không làm chết luồng
+                pass
             self.q.put(text)
-        if not self.log.closed:
-            self.log.write(text)
 
     def expect(self, pattern, timeout):
         end = time.time() + timeout
@@ -81,4 +82,5 @@ class Qemu:
         except ProcessLookupError:
             pass
         self.p.wait()
+        self.reader.join(timeout=5)   # chờ luồng đọc xử lý hết dữ liệu còn lại
         self.log.close()
