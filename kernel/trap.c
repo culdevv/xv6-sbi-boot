@@ -8,8 +8,13 @@
 #include "sbi.h"
 #define TIMER_INTERVAL 1000000
 
+// Invariant: ticks is incremented only by hart 0 in clockintr() while holding tickslock;
+// readers (sys_uptime, sys_pause) acquire tickslock before reading or sleeping on &ticks.
 struct spinlock tickslock;
 uint ticks;
+
+// Invariant: hart_ticks[i] is incremented exclusively by hart i in clockintr() via relaxed atomic fetch-add;
+// other harts only read it via sys_kinfo(KINFO_HARTTICKS, i), so no spinlock is required.
 uint64 hart_ticks[NCPU] = {0};
 extern char trampoline[], uservec[];
 

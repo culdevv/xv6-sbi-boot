@@ -1,4 +1,38 @@
+import re
+import time
 from lib import Qemu, check
+
+
+def per_hart_ticks():
+    q = Qemu(4, "hartticks")
+    try:
+        q.expect(r"\$ ", 60)
+        q.send("hartticks\n")
+        done = q.expect(r"HT_DONE", 40)
+        got = {
+            int(h): int(t)
+            for h, t in re.findall(r"HART (\d+) TICKS (\d+)", q.last)
+        }
+        ok = bool(done) and len(got) == 4 and all(got.get(i, 0) > 0 for i in range(4))
+        check("T13 every online hart receives timer ticks (CPUS=4)", ok)
+    finally:
+        q.close()
+
+
+def preempt():
+    q = Qemu(4, "preempt")
+    try:
+        q.expect(r"\$ ", 60)
+        for _ in range(4):
+            q.send("spin &\n")
+            time.sleep(0.2)
+        q.expect(r"\$ ", 15)
+        q.send("ticks\n")
+        m = q.expect(r"TICKS (\d+) (\d+)\r?\n", 40)
+        ok = bool(m) and (int(m.group(2)) - int(m.group(1)) >= 20)
+        check("T14 timer preempts when all 4 harts run spin", ok)
+    finally:
+        q.close()
 
 
 def run():
@@ -19,3 +53,6 @@ def run():
         check("T12 timer rate within 5% of 10 Hz", abs(rate - 10000) <= 500)
     finally:
         q.close()
+
+    per_hart_ticks()
+    preempt()
