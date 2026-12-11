@@ -1,0 +1,11 @@
+series,config,rep,value
+new,cpus=1,1,7305
+new,cpus=1,2,10066
+new,cpus=1,3,11314
+new,cpus=1,4,11398
+new,cpus=1,5,11538
+uart,cpus=1,1,5587
+uart,cpus=1,2,7434
+uart,cpus=1,3,8424
+uart,cpus=1,4,8039
+uart,cpus=1,5,8060
