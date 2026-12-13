@@ -45,6 +45,8 @@ consputc(int c)
   }
 }
 
+// Invariant: cons.lock protects cons.buf and indices cons.r, cons.w, cons.e across
+// consoleintr(), consoleread(), and consolewrite(); consputc() calls sbi_putchar() synchronously without sleeping.
 struct {
   struct spinlock lock;
 
