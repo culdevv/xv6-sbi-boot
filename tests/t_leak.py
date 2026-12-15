@@ -1,3 +1,6 @@
+"""T28: số trang vật lý trống (user/kinfotest, dòng \"free_pages = N\") không đổi sau
+`usertests -q` (CPUS=4). Đổi định dạng output của kinfotest thì phải sửa regex ở đây.
+"""
 import time
 from lib import Qemu, check
 

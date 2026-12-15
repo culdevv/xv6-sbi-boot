@@ -1,3 +1,8 @@
+"""Kiểm thử SBI qua user/sbitest (kernel/sbitest.c):
+T15 các extension TIME, HSM, SRST, console cũ đều có; T16 extension lạ trả -2;
+T21 hart_start hartid không tồn tại trả -3; T22 trạng thái hart đang chạy là STARTED (0);
+T23 hart_start lên hart đang chạy trả ALREADY_AVAILABLE (-6) hoặc ALREADY_STARTED (-7).
+"""
 import re
 from lib import Qemu, check
 

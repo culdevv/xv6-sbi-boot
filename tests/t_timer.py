@@ -1,3 +1,7 @@
+"""T11: ticks tăng đúng 20 đến 22 khi sleep(20).  T12: tần số timer trong 5% của 10 Hz.
+T13: mỗi hart đang chạy đều nhận ngắt timer (CPUS=4).  T14: timer preempt khi cả 4 hart
+đang chạy spin.
+"""
 import re
 import time
 from lib import Qemu, check

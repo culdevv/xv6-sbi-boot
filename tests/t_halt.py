@@ -1,3 +1,6 @@
+"""T19: lệnh halt tắt QEMU với mã thoát 0.
+T20: halt vẫn hoạt động khi một tiến trình đang chạy vòng lặp (CPUS=1).
+"""
 from lib import Qemu, check
 
 

@@ -1,12 +1,18 @@
+"""Vẽ đồ thị từ bench/results/*.csv (do bench/bench.py tạo) thành bench/results/<phép đo>.png.
 
+Chạy từ thư mục gốc repo: python3 bench/plot.py
+Nhãn "n=5" trong chú thích là số lần đo mặc định (--reps 5).
+"""
 import csv
 import glob
-import os
 import statistics
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
+import matplotlib
+
+matplotlib.use("Agg")  # vẽ ra file, không cần màn hình
+import matplotlib.pyplot as plt  # noqa: E402
+
+# (tiền tố file CSV, tiêu đề đồ thị, nhãn trục y)
 SPECS = [
     ("timer", "Tần số ngắt định thời (Timer Interrupt)", "mHz (danh nghĩa 10000)"),
     ("boot", "Thời gian khởi động đến dấu nhắc Shell", "ms"),
@@ -14,7 +20,9 @@ SPECS = [
     ("printf", "Thông lượng xuất Console (printf)", "ký tự / giây"),
 ]
 
+
 def load_metric(prefix):
+    """Đọc mọi CSV có tên bắt đầu bằng prefix; trả về {(series, config): [giá trị]}."""
     data = {}
     paths = sorted(glob.glob(f"bench/results/{prefix}*.csv"))
     for path in paths:
@@ -26,7 +34,9 @@ def load_metric(prefix):
                 data.setdefault((s, c), []).append(v)
     return data
 
+
 def plot_metric(prefix, title, ylabel):
+    """Vẽ cột (trung bình) kèm thanh lỗi (độ lệch chuẩn) cho từng series và cấu hình."""
     data = load_metric(prefix)
     if not data:
         print(f"[SKIP] Không tìm thấy dữ liệu cho '{prefix}'")
@@ -75,6 +85,7 @@ def plot_metric(prefix, title, ylabel):
     fig.savefig(out_png, dpi=200)
     plt.close(fig)
     print(f"Saved -> {out_png}")
+
 
 if __name__ == "__main__":
     for spec in SPECS:

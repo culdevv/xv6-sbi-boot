@@ -1,6 +1,15 @@
-import glob, re, shutil, subprocess
+"""Kiểm tra tĩnh.
+T07: entry point của kernel/kernel là 0x80200000 (cần readelf của toolchain RISC-V).
+T08: không còn mã M-mode (mret, mtvec, mstatus...) trong kernel/*.[chS].
+"""
+import glob
+import re
+import shutil
+import subprocess
+
 from lib import check
 
+# Tên thanh ghi M-mode; kernel/*.[chS] không được chứa các từ này, kể cả trong comment.
 FORBIDDEN = re.compile(
     r"\b(mret|mtvec|mscratch|mhartid|mstatus|mepc|medeleg|mideleg|"
     r"menvcfg|mcounteren|pmpcfg0|pmpaddr0|mie)\b")

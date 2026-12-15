@@ -1,3 +1,6 @@
+"""T01 đến T05: boot tới shell và `ls` chạy được với CPUS = 1, 2, 3, 4, 8.
+T06: mọi hart đều in "hart N starting" (đủ CPUS hart).
+"""
 from lib import Qemu, check
 
 IDS = {1: "T01", 2: "T02", 3: "T03", 4: "T04", 8: "T05"}

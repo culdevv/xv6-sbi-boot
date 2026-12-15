@@ -1,3 +1,12 @@
+# Makefile của xv6 chạy trên OpenSBI (QEMU virt).
+#   make qemu [CPUS=n] [MEM=128M]   chạy xv6 (CPUS mặc định 1, MEM mặc định 128M)
+#   make qemu CONSOLE=uart          console ghi thẳng vào UART (chỉ để benchmark); phải make clean
+#                                   khi đổi CONSOLE. Mặc định: ghi qua SBI
+#   make test / make test-full      chạy tests/run_tests.py (test-full thêm f_regress)
+#   make qemu-gdb                   chạy QEMU và chờ gdb
+#   make fmt                        CẢNH BÁO: định dạng cả file xv6 gốc (xem ghi chú ở target fmt)
+#   make clean                      xóa file sinh ra
+
 K=kernel
 U=user
 
@@ -93,6 +102,9 @@ endif
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
 endif
+
+# CONSOLE=sbi (mặc định): ghi console qua SBI. CONSOLE=uart: ghi thẳng vào UART (chỉ để
+# benchmark, xem kernel/uart.c). Đổi giá trị này thì phải make clean.
 CONSOLE ?= sbi
 ifeq ($(CONSOLE),uart)
 CFLAGS += -DCONSOLE_UART
@@ -100,8 +112,13 @@ endif
 
 LDFLAGS = -z max-page-size=4096
 
+# [Thêm] Kernel cố ý có segment RWX; tắt cảnh báo của binutils >= 2.39 nếu ld hỗ trợ.
+# Không ảnh hưởng gì khác; xóa hai dòng dưới đây nếu muốn trả về hành vi cũ.
+NO_WARN_RWX := $(shell $(LD) --help 2>/dev/null | grep -q no-warn-rwx-segments && echo --no-warn-rwx-segments)
+LDFLAGS += $(NO_WARN_RWX)
+
 $K/kernel: $(OBJS) $K/kernel.ld
-	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS) 
+	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS)
 	$(OBJDUMP) -S $K/kernel > $K/kernel.asm
 	$(OBJDUMP) -t $K/kernel | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $K/kernel.sym
 
@@ -173,17 +190,19 @@ UPROGS=\
 	$U/_dtbtest\
 	$U/_ecallbench\
 	$U/_printbench
+
+# fs.img gồm README và mọi chương trình trong UPROGS.
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
 -include kernel/*.d user/*.d
 
-clean: 
+clean:
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*.d */*.asm */*.sym \
 	$K/kernel fs.img \
 	mkfs/mkfs .gdbinit \
-        $U/usys.S \
+	$U/usys.S \
 	$(UPROGS)
 
 # try to generate a unique GDB port
@@ -192,11 +211,13 @@ GDBPORT = $(shell expr `id -u` % 5000 + 25000)
 QEMUGDB = $(shell if $(QEMU) -help | grep -q '^-gdb'; \
 	then echo "-gdb tcp::$(GDBPORT)"; \
 	else echo "-s -p $(GDBPORT)"; fi)
+# CPUS mặc định 1; MEM mặc định 128M.
 ifndef CPUS
 CPUS := 1
 endif
 
 MEM ?= 128M
+# -bios default: dùng OpenSBI đi kèm QEMU; OpenSBI chuyển điều khiển cho kernel ở S-mode.
 QEMUOPTS = -machine virt -bios default -kernel $K/kernel -m $(MEM) -smp $(CPUS) -nographic
 QEMUOPTS += -global virtio-mmio.force-legacy=false
 QEMUOPTS += -drive file=fs.img,if=none,format=raw,id=x0
@@ -215,6 +236,7 @@ qemu-gdb: $K/kernel .gdbinit fs.img
 print-gdbport:
 	@echo $(GDBPORT)
 
+# Cần lệnh bc (sudo apt install bc) để so sánh phiên bản.
 QEMU_VERSION := $(shell $(QEMU) --version | head -n 1 | sed -E 's/^QEMU emulator version ([0-9]+\.[0-9]+)\..*/\1/')
 check-qemu-version:
 	@if [ "$(shell echo "$(QEMU_VERSION) >= $(MIN_QEMU_VERSION)" | bc)" -eq 0 ]; then \
@@ -222,10 +244,13 @@ check-qemu-version:
 		exit 1; \
 	fi
 
+# CẢNH BÁO: định dạng TOÀN BỘ kernel/, user/, mkfs/, kể cả file xv6 gốc (diff rất lớn, dễ
+# xung đột khi merge). Với file của nhóm hãy chạy riêng: clang-format -i <file>.
 .PHONY: fmt
 fmt:
 	clang-format -i $(wildcard kernel/*.[ch] user/*.[ch] mkfs/*.c)
 
+# Chạy bộ kiểm thử (tests/run_tests.py) trên fs.img mới.
 test: $K/kernel
 	rm -f fs.img
 	$(MAKE) fs.img
@@ -235,3 +260,6 @@ test-full: $K/kernel
 	rm -f fs.img
 	$(MAKE) fs.img
 	python3 tests/run_tests.py --full
+
+# [Thêm] Các target không tạo file cùng tên.
+.PHONY: test test-full clean qemu qemu-gdb print-gdbport tags

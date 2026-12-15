@@ -1,3 +1,6 @@
+// dtbinfo: in thông tin DTB mà kernel đã đọc (qua kinfo). Dòng kết quả có dạng:
+//   DTB valid=1 ram_mb=<MiB> ncpu=<số hart> uart=<hex> timebase=<Hz>
+// tests/t_dtb.py (T09, T29) phân tích dòng này. Thoát mã 1 nếu DTB không hợp lệ.
 #include "kernel/types.h"
 #include "kernel/kinfo.h"
 #include "user/user.h"
