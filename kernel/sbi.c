@@ -1,24 +1,13 @@
-
 #include "types.h"
 #include "riscv.h"
 #include "sbi.h"
 
 /*
- * SBI BOOT REQUIREMENTS - LUC
- *
- * This file assumes that:
- * 1. OpenSBI is loaded as the M-mode firmware.
- * 2. xv6 kernel is loaded at 0x80200000.
- * 3. OpenSBI transfers control to the kernel in S-mode.
- * 4. OpenSBI passes hart ID in a0 and DTB address in a1.
- *
- * TODO (Member A):
- * - Change QEMU boot configuration from -bios none to -bios default.
- * - Update kernel/kernel.ld load address to 0x80200000.
- * - Update entry.S to use the hart ID passed in a0.
- * - Update start.c for S-mode boot; remove M-mode initialization
- *
- * Do not test SBI calls with the old direct M-mode boot configuration.
+ * Giả định khi boot (SBI), do Vũ Đình Lực viết:
+ * 1. OpenSBI chạy ở M-mode làm firmware.
+ * 2. Kernel xv6 được nạp tại 0x80200000.
+ * 3. OpenSBI chuyển điều khiển cho kernel ở S-mode.
+ * 4. OpenSBI truyền hartid trong a0 và địa chỉ DTB trong a1.
  */
 
 // Generic SBI call
@@ -58,6 +47,8 @@ sbi_putchar(int c)
   sbi_ecall(SBI_EXT_LEGACY_CONSOLE_PUTCHAR, 0, (long)c, 0, 0, 0, 0, 0);
 }
 
+// Ghi len byte qua DBCN (SBI Debug Console). Nếu OpenSBI không hỗ trợ DBCN thì lùi về
+// Legacy putchar từng ký tự. Trả về số byte đã ghi, hoặc mã lỗi SBI (số âm).
 long
 sbi_console_write(const char *buf, unsigned long len)
 {
@@ -88,7 +79,7 @@ sbi_getchar(void)
 
 // SBI TIME Extension
 // Set the next supervisor timer interrupt using an absolute time value.
-// TODO (Member B): Integrate this function into the kernel timer handler.
+// Dùng bởi bộ xử lý ngắt timer (trap.c) và benchcall.c.
 void
 sbi_set_timer(unsigned long stime_value)
 {
@@ -99,7 +90,7 @@ sbi_set_timer(unsigned long stime_value)
 }
 
 // SBI System Reset (shutdown)
-// TODO (Member B): Integrate shutdown into the kernel halt path (R6).
+// Dùng bởi lệnh halt (sysproc.c).
 void
 sbi_shutdown(void)
 {
@@ -118,7 +109,7 @@ sbi_shutdown(void)
 }
 
 // HSM Hart Start
-// TODO (Member C): Integrate this function into multi-hart startup.
+// Dùng bởi start_one_hart() (main.c) và sbitest.c.
 struct sbiret
 sbi_hart_start(unsigned long hartid, unsigned long start_addr,
                unsigned long opaque)
@@ -128,7 +119,7 @@ sbi_hart_start(unsigned long hartid, unsigned long start_addr,
 }
 
 // HSM Hart Get Status
-// TODO (Member C): Use this function to check hart status.
+// Dùng bởi start_one_hart() (main.c) và sbitest.c.
 struct sbiret
 sbi_hart_get_status(unsigned long hartid)
 {
@@ -151,6 +142,8 @@ sbi_probe_extension(long ext_id)
   return ret.value != 0;
 }
 
+// SBI Base Extension: lấy phiên bản đặc tả SBI (EID 0x10 = BASE, FID 0 = GET_SPEC_VERSION).
+// Trả về mã lỗi nếu có lỗi, ngược lại trả về phiên bản.
 long
 sbi_get_spec_version(void)
 {

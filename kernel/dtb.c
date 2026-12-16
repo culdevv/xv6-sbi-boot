@@ -4,6 +4,14 @@
 #include "defs.h"
 #include "memlayout.h"
 #include "spinlock.h"
+
+// dtb.c: đọc và kiểm tra Device Tree Blob (DTB) do OpenSBI truyền vào.
+//  - dtb_parse():          phân tích DTB, kiểm tra biên và trả về struct dtb_info.
+//  - dtb_apply():          gọi từ start() trước main(); đặt phystop, uart0_base và
+//                          boot_dtb_info/boot_dtb_valid.
+//  - dtb_selftest_init():  sao chép DTB gốc để kiểm thử (gọi từ main() trên boot hart).
+//  - dtb_selftest():       cố ý làm hỏng bản sao rồi kiểm tra parser từ chối (xem kinfo.c).
+
 // FDT structure tokens.
 #define FDT_MAGIC      0xd00dfeed
 #define FDT_BEGIN_NODE 1
@@ -13,6 +21,10 @@
 #define FDT_END        9
 
 #define DTB_MAX_DEPTH 16
+
+// Giới hạn RAM mà kernel chấp nhận từ DTB.
+#define RAM_MAX (512UL * 1024 * 1024)
+#define RAM_MIN (16UL * 1024 * 1024)
 
 // Khóa bảo vệ bản sao DTB dùng chung trong quá trình kiểm thử.
 // Mọi thao tác đọc, sửa tạm và khôi phục dữ liệu dtb_saved
@@ -50,12 +62,14 @@ struct node_context {
   uint32 reg_size_cells;
 };
 
+// Đọc và ghi số 32 bit big-endian (định dạng của FDT), từng byte nên không cần căn lề.
 static uint32
 read_be32(const uchar *p)
 {
   return ((uint32)p[0] << 24) | ((uint32)p[1] << 16) | ((uint32)p[2] << 8) |
          (uint32)p[3];
 }
+
 static void
 write_be32(uchar *p, uint32 value)
 {
@@ -64,6 +78,7 @@ write_be32(uchar *p, uint32 value)
   p[2] = (uchar)(value >> 8);
   p[3] = (uchar)value;
 }
+
 static uint32
 align4(uint32 value)
 {
@@ -135,6 +150,10 @@ find_string(const uchar *strings, uint32 strings_size, uint32 nameoff,
   return 0;
 }
 
+// Phân tích DTB tại địa chỉ dtb_addr, ghi kết quả vào *info.
+// Trả về 0 nếu hợp lệ và có đủ RAM, timebase, UART, ít nhất một hart; trả về -1
+// nếu DTB sai định dạng hoặc thiếu thông tin. Mọi offset và độ dài đều được kiểm tra
+// biên trước khi đọc, nên có thể dùng cho cả bản sao đã bị cố ý làm hỏng.
 int
 dtb_parse(uint64 dtb_addr, struct dtb_info *info)
 {
@@ -298,8 +317,8 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
         if (len != 4)
           return -1;
 
-        // Luu cell count cua node; gioi han 64-bit chi ap dung
-        // khi thuc su doc reg cua RAM, CPU hoac UART.
+        // Lưu số cell của node; giới hạn 64 bit chỉ áp dụng
+        // khi thực sự đọc reg của RAM, CPU hoặc UART.
         node->address_cells = read_be32(data);
       } else if (name_equal(prop_name, prop_name_len, "#size-cells")) {
         if (len != 4)
@@ -384,6 +403,7 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
 
   return 0;
 }
+
 // Khởi tạo khóa và tạo bản sao DTB phục vụ kiểm thử.
 // Hàm này được gọi trong quá trình khởi tạo của boot hart,
 // trước khi các hart phụ được phép tiếp tục chạy.
@@ -401,6 +421,7 @@ dtb_selftest_init(uint64 dtb_addr)
   if (boot_dtb_info.dtb_size < 40 ||
       boot_dtb_info.dtb_size > DTB_SELFTEST_MAX_SIZE)
     return;
+
   // Sao chép DTB gốc vào vùng nhớ riêng để không làm thay đổi DTB ban đầu.
   dtb_saved_size = (uint32)boot_dtb_info.dtb_size;
   memmove(dtb_saved, (const void *)dtb_addr, dtb_saved_size);
@@ -409,8 +430,17 @@ dtb_selftest_init(uint64 dtb_addr)
   __sync_synchronize();
   dtb_saved_valid = 1;
 }
+
 // Kiểm thử DTB bằng cách cố ý sửa tạm bản sao dùng chung.
 // dtblock bảo đảm các hart không thể đồng thời sửa cùng một bản sao.
+//
+// op 10: làm hỏng magic.   op 11: totalsize nhỏ hơn header.
+// op 12: structure block nằm ngoài DTB.   op 13: cắt đôi structure block.
+// op 14: DTB nguyên vẹn (phải được chấp nhận).
+//
+// Giá trị trả về: 1 nếu parser TỪ CHỐI DTB, 0 nếu parser CHẤP NHẬN.
+// Vì vậy op 10 đến 13 đạt khi trả về 1, op 14 đạt khi trả về 0.
+// Trả về -2 nếu chưa có bản sao DTB, -1 nếu op không hợp lệ.
 int
 dtb_selftest(int op)
 {
@@ -418,6 +448,7 @@ dtb_selftest(int op)
   uint32 old_value;
   uchar old_byte;
   int ret;
+
   // Giữ khóa trong toàn bộ quá trình sửa tạm, phân tích và khôi phục DTB.
   acquire(&dtblock);
 
@@ -425,6 +456,7 @@ dtb_selftest(int op)
     release(&dtblock);
     return -2;
   }
+
   // Mỗi phép thử phải khôi phục dữ liệu gốc trước khi nhả khóa.
   switch (op) {
   case 10:
@@ -473,19 +505,23 @@ dtb_selftest(int op)
   release(&dtblock);
   return ret < 0 ? 1 : 0;
 }
-#define RAM_MAX (512UL * 1024 * 1024)
-#define RAM_MIN (16UL * 1024 * 1024)
 
+// Giới hạn trên của RAM vật lý mà kernel dùng, và địa chỉ UART đang dùng.
+// Ghi: dtb_apply(), gọi từ start() trên boot hart, một lần, trước main().
+// Đọc: kinit() và kfree() (kalloc.c), kvmmake() (vm.c), uart.c.
+// Đồng bộ: không cần khóa vì chỉ ghi khi chưa có hart phụ nào chạy; sau đó chỉ đọc.
 uint64 phystop = PHYSTOP_DEFAULT;
 uint64 uart0_base = UART0;
 
+// Áp dụng cấu hình RAM và UART lấy từ DTB; nếu DTB không hợp lệ thì giữ giá trị mặc định.
+// Bất biến: chạy trước kinit() và kvminit(); chưa có printk nên không in được lỗi.
 void
 dtb_apply(uint64 dtb_addr)
 {
   struct dtb_info info;
   uint64 ram_end;
 
-  // Luon bat dau bang cau hinh mac dinh.
+  // Luôn bắt đầu bằng cấu hình mặc định.
   phystop = PHYSTOP_DEFAULT;
   uart0_base = UART0;
   boot_dtb_valid = 0;
@@ -494,29 +530,29 @@ dtb_apply(uint64 dtb_addr)
   if (dtb_parse(dtb_addr, &info) < 0)
     return;
 
-  // Kiem tra RAM base va kich thuoc toi thieu.
+  // Kiểm tra RAM base và kích thước tối thiểu.
   if (info.ram_base != RAMBASE || info.ram_size < RAM_MIN)
     return;
 
-  // Kiem tra phep cong khong bi tran so.
+  // Kiểm tra phép cộng không bị tràn số.
   if (info.ram_size > ~0UL - info.ram_base)
     return;
 
   ram_end = info.ram_base + info.ram_size;
 
-  // Toan bo DTB phai nam trong RAM.
+  // Toàn bộ DTB phải nằm trong RAM.
   if (info.dtb_size == 0 ||
       dtb_addr < info.ram_base ||
       dtb_addr >= ram_end ||
       info.dtb_size > ram_end - dtb_addr)
     return;
 
-  // Gioi han RAM kernel su dung toi da 512 MiB.
+  // Giới hạn RAM kernel sử dụng tối đa 512 MiB.
   phystop = ram_end;
   if (phystop > RAMBASE + RAM_MAX)
     phystop = RAMBASE + RAM_MAX;
 
-  // Chi chap nhan UART co dia chi can hang trang.
+  // Chỉ chấp nhận UART có địa chỉ căn hàng trang.
   if (info.uart_base != 0 &&
       (info.uart_base % PGSIZE) == 0)
     uart0_base = info.uart_base;

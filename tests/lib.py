@@ -1,17 +1,37 @@
-import datetime, os, queue, re, signal, subprocess, threading, time
+"""Tiện ích dùng chung cho các bài kiểm thử: chạy QEMU, đọc output, ghi kết quả."""
+import datetime
+import os
+import queue
+import re
+import signal
+import subprocess
+import threading
+import time
 
-RESULTS = []
-LOGDIR = "test-results"
+RESULTS = []             # kết quả PASS/FAIL của mọi check(); run_tests.py dùng để tính mã thoát
+LOGDIR = "test-results"  # mỗi phiên QEMU ghi log vào thư mục này
+
 
 def check(name, ok):
+    """In PASS/FAIL cho một phép kiểm tra và ghi lại kết quả."""
     print(("PASS: " if ok else "FAIL: ") + name, flush=True)
     RESULTS.append(bool(ok))
 
+
 def quick():
-        # GitHub Actions đặt sẵn biến CI; dùng để giảm cấu hình/lần lặp
+    """GitHub Actions đặt sẵn biến CI; dùng để giảm cấu hình và số lần lặp."""
     return bool(os.environ.get("CI"))
 
+
 class Qemu:
+    """Một phiên `make qemu` chạy nền; một luồng riêng đọc output.
+
+    - expect(pattern, timeout): chờ regex trong output chưa xử lý (buf). Khi khớp, last là
+      phần buf tính đến chỗ khớp; trả về None nếu hết giờ.
+    - transcript: toàn bộ output từ đầu phiên.
+    - Luôn gọi close() (try/finally) để dừng QEMU và đóng log.
+    """
+
     def __init__(self, cpus, tag="run", mem="128M", cwd=None, extra=None):
         os.makedirs(LOGDIR, exist_ok=True)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -27,7 +47,7 @@ class Qemu:
         self.transcript = ""
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
-    
+
     def _read(self):
         for chunk in iter(lambda: self.p.stdout.read1(4096), b""):
             text = chunk.decode(errors="replace")

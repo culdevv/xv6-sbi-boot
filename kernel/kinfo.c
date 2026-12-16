@@ -10,6 +10,7 @@ uint64 bench_ecall(uint64 arg);
 
 // kinfo(what, arg)
 // Returns the requested kernel information, or -1 on error.
+// Mọi nhánh của switch đều return; không có nhánh nào rơi xuống nhánh kế tiếp.
 uint64
 sys_kinfo(void)
 {
@@ -21,6 +22,8 @@ sys_kinfo(void)
 
   switch (what) {
   case KINFO_NCPU:
+    // Số hart đã vào hoạt động lúc này (runtime). Khác KINFO_DTB_NCPU là số hart
+    // khai báo trong DTB.
     return __atomic_load_n(&harts_online, __ATOMIC_RELAXED);
 
   case KINFO_HARTTICKS:
@@ -35,6 +38,8 @@ sys_kinfo(void)
     return sbitest((uint64)arg);
 
   case KINFO_DTB:
+    // Đọc boot_dtb_* không cần khóa: chỉ được ghi trong dtb_apply() trước khi có
+    // tiến trình người dùng, sau đó chỉ đọc.
     if (arg == KINFO_DTB_VALID)
       return boot_dtb_valid;
 
@@ -53,9 +58,12 @@ sys_kinfo(void)
     default:
       return -1;
     }
+
   case KINFO_BENCH_ECALL:
     return bench_ecall(arg);
+
   case KINFO_DTB_SELFTEST:
+    // Trả về 1 nếu parser từ chối DTB bị làm hỏng, 0 nếu chấp nhận (xem dtb.c).
     return dtb_selftest((int)arg);
 
   default:

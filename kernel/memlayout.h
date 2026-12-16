@@ -8,14 +8,14 @@
 // 0C000000 -- PLIC
 // 10000000 -- uart0
 // 10001000 -- virtio disk
-// 80200000 -- qemu's boot ROM loads the kernel here,
-//             then jumps here.
-// unused RAM after 80000000.
+// 80000000 -- OpenSBI (firmware), chiếm 80000000-801FFFFF
+// 80200000 -- OpenSBI chuyển điều khiển sang kernel (S-mode) tại đây.
 
 // the kernel uses physical memory thus:
-// 80000000 -- entry.S, then kernel text and data
+// 80200000 -- entry.S, then kernel text and data
 // end -- start of kernel page allocation area
-// PHYSTOP -- end RAM used by the kernel
+// phystop -- end RAM used by the kernel (dtb_apply() tính từ DTB;
+//            mặc định PHYSTOP_DEFAULT nếu DTB không hợp lệ)
 
 // qemu puts UART registers here in physical memory.
 #define UART0     0x10000000L
@@ -24,10 +24,6 @@
 // virtio mmio interface
 #define VIRTIO0     0x10001000
 #define VIRTIO0_IRQ 1
-
-// core-local interrupt controller (CLINT)
-//#define CLINT_BASE  0x02000000L
-//#define CLINT(hart) (CLINT_BASE + (hart) * 4)			#không dùng đến nữa
 
 // qemu puts platform-level interrupt controller (PLIC) here.
 #define PLIC                 0x0c000000L
@@ -39,11 +35,14 @@
 
 // the kernel expects there to be RAM
 // for use by the kernel and user pages
-// from physical address 0x80000000 to PHYSTOP.
+// from physical address KERNBASE to phystop.
 #define KERNBASE 0x80200000L
+
+// RAM bắt đầu tại RAMBASE; 0x80000000-0x801FFFFF thuộc OpenSBI, kernel chỉ dùng từ KERNBASE.
+#define RAMBASE 0x80000000L
+
+// Giới hạn RAM mặc định (128 MiB), dùng khi DTB không hợp lệ. Giá trị thực là biến phystop.
 #define PHYSTOP_DEFAULT (RAMBASE + 128 * 1024 * 1024)
-#define RAMBASE  0x80000000L
-//0x80000000-0x801FFFFF thuộc OpenSBI, kernel chỉ dùng từ KERNBASE
 
 // map the trampoline page to the highest address,
 // in both user and kernel space.

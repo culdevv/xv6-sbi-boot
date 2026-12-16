@@ -1,5 +1,13 @@
-import sys, time
+"""Công cụ gỡ lỗi: lặp `usertests sharedfd` N lần (mặc định 15) ở CPUS=1 để tái hiện lỗi đứng.
+
+Chạy: python3 tests/repro_sharedfd.py [N]. Khi một lần hỏng hoặc đứng thì gửi Ctrl-P để in
+danh sách tiến trình của xv6, rồi dừng.
+"""
+import sys
+import time
+
 from lib import Qemu
+
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 15
 q = Qemu(1, "sharedfd")
 try:

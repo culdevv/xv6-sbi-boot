@@ -1,6 +1,9 @@
 //
 // low-level driver for 16550a UART.
 //
+// Đầu vào (RX) luôn đọc trực tiếp từ UART. Đầu ra (TX) mặc định đi qua SBI
+// (sbi_putchar); biên dịch với CONSOLE_UART thì ghi trực tiếp vào UART (chỉ để benchmark).
+//
 
 #include "types.h"
 #include "param.h"
@@ -13,7 +16,7 @@
 #include "sbi.h"
 
 // the UART control registers are memory-mapped
-// at address UART0 (hoặc uart0_base nếu T7-C1 đã merge).
+// at address uart0_base (lấy từ DTB, mặc định UART0).
 #define Reg(reg) ((volatile unsigned char *)(uart0_base + (reg)))
 
 #define ReadReg(reg) (*(Reg(reg)))

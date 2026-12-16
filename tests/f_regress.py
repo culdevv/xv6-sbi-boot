@@ -1,13 +1,24 @@
-import os, re, time
+"""Hồi quy dài (chạy khi có --full): T25 và T26 là usertests (CPUS=1 và CPUS=4),
+T27 là grind 4 hart.
+
+Biến môi trường: USERTESTS_CPUS (mặc định "1,4"), USERTESTS_REPEAT, USERTESTS_STALL (giây
+không có output thì coi là đứng), USERTESTS_TIMEOUT, GRIND_SECONDS, SKIP_USERTESTS, SKIP_GRIND.
+"""
+import os
+import re
+import subprocess
+import time
+
 from lib import Qemu, check
 
-import subprocess
 
 def fresh_fs():
     # usertests/grind ghi vào fs.img và để lại file; mỗi lần chạy phải từ đĩa sạch
     subprocess.run("rm -f fs.img && make -s fs.img", shell=True, check=True)
 
-IDS = {1: "T25", 4: "T26"}
+
+IDS = {1: "T25", 4: "T26"}  # mã test theo số CPUS của usertests
+# Dấu hiệu lỗi trong output của grind
 ERR = r"panic|usertrap|unexpected scause|grind:|FAILED"
 
 

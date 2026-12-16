@@ -5,7 +5,7 @@ SECTIONS
 {
   /*
    * ensure that entry.S / _entry is at 0x80200000,
-   * where qemu's -kernel jumps.
+   * where OpenSBI transfers control to the kernel (S-mode).
    */
   . = 0x80200000;
 

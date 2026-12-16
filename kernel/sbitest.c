@@ -1,3 +1,6 @@
+// sbitest.c: các phép thử SBI chạy trong kernel, gọi từ user qua
+// kinfo(KINFO_SBITEST, op); user/sbitest.c in kết quả. Các phép thử không làm đổi
+// trạng thái hart (op 6 và 8 chỉ kiểm tra mã lỗi trả về).
 #include "types.h"
 #include "param.h"
 #include "spinlock.h"
@@ -18,6 +21,7 @@ sbitest(uint64 op)
   struct sbiret r;
   int me;
 
+  // Đọc hartid khi tắt ngắt để tiến trình không bị chuyển sang hart khác.
   push_off();
   me = cpuid();
   pop_off();
@@ -44,5 +48,6 @@ sbitest(uint64 op)
     r = sbi_hart_start(me, (uint64)_secondary_entry, 0);
     return r.error;
   }
+  // op không hợp lệ.
   return (uint64)-100;
 }

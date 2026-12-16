@@ -9,7 +9,8 @@
 #include "riscv.h"
 #include "defs.h"
 #include "dtb.h"
-extern uint64 dtb_pa;
+
+extern uint64 dtb_pa; // địa chỉ DTB, định nghĩa trong start.c
 void freerange(void *pa_start, void *pa_end);
 
 extern char end[]; // first address after kernel.
@@ -26,6 +27,10 @@ struct {
   struct run *freelist;
 } kmem;
 
+// Khởi tạo bộ cấp phát: đưa vào freelist mọi trang RAM từ cuối kernel (end) đến
+// phystop, trừ các trang chứa DTB.
+// Bất biến: chạy một lần trên boot hart, sau dtb_apply() (đã đặt phystop và
+// boot_dtb_*) và trước khi các hart phụ chạy.
 void
 kinit()
 {
@@ -59,7 +64,7 @@ kinit()
     }
   }
 
-  // DTB khong hop le hoac khong giao voi vung cap phat.
+  // DTB không hợp lệ hoặc không giao với vùng cấp phát.
   freerange((void *)lo, (void *)hi);
 }
 
@@ -81,10 +86,8 @@ kfree(void *pa)
 {
   struct run *r;
 
-if (((uint64)pa % PGSIZE) != 0 ||
-    (char *)pa < end ||
-    (uint64)pa >= phystop)
-      panic("kfree");
+  if (((uint64)pa % PGSIZE) != 0 || (char *)pa < end || (uint64)pa >= phystop)
+    panic("kfree");
 
   // Fill with junk to catch dangling refs.
   memset(pa, 1, PGSIZE);
@@ -115,7 +118,9 @@ kalloc(void)
     memset((char *)r, 5, PGSIZE); // fill with junk
   return (void *)r;
 }
-// Return the number of free physical memory pages.
+
+// Return the number of free physical memory pages (kinfo KINFO_FREEPAGES).
+// Giữ kmem.lock nên số đếm nhất quán, nhưng chỉ đúng tại thời điểm gọi.
 int
 kfree_count(void)
 {

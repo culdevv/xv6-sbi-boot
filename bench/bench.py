@@ -1,12 +1,35 @@
 #!/usr/bin/env python3
-import argparse, csv, math, os, re, subprocess, time
+"""Đo hiệu năng xv6 trên QEMU, ghi CSV vào bench/results/.
+
+Cách dùng (chạy từ thư mục gốc repo):
+  python3 bench/bench.py timer  --series new   --cpus 1,3,8 --reps 5
+  python3 bench/bench.py boot   --series stock --cpus 1,3,8 --reps 5 --cwd ../xv6-stock
+  python3 bench/bench.py ecall  --series new   --reps 5
+  python3 bench/bench.py printf --series uart  --reps 5 --cwd ../xv6-uart
+Vẽ đồ thị: python3 bench/plot.py
+
+Lưu ý: printf.csv được ghi nối (mọi series chung một file), nên xóa file này trước khi đo lại.
+"""
+import argparse
+import csv
+import math
+import os
+import re
+import subprocess
+import time
+
 
 def stats(vals):
     m = sum(vals) / len(vals)
     sd = math.sqrt(sum((x - m) ** 2 for x in vals) / (len(vals) - 1)) if len(vals) > 1 else 0.0
     return m, sd
 
+
 def run_qemu(workdir, cpus, cmd=None, timeout=60):
+    """Chạy `make qemu`; trả về (thời gian boot tới dấu `$` tính bằng giây, toàn bộ output).
+
+    Nếu cmd khác None thì gõ lệnh đó ở dấu nhắc rồi chờ dòng kết quả.
+    """
     t0 = time.perf_counter()
     p = subprocess.Popen(
         ["make", "qemu", f"CPUS={cpus}"],
@@ -31,7 +54,7 @@ def run_qemu(workdir, cpus, cmd=None, timeout=60):
                     break
                 p.stdin.write(cmd + "\n")
                 p.stdin.flush()
-            # [SỬA 1] Thêm điều kiện kết thúc cho printbench
+            # Dừng khi lệnh đã in dòng kết quả và quay lại dấu nhắc.
             if cmd and ("DONE" in out or "TICKRATE_MILLIHZ" in out or "PRINTBENCH_CPS" in out) and out.endswith("$ "):
                 break
             if time.perf_counter() - t0 > timeout:
@@ -46,9 +69,10 @@ def run_qemu(workdir, cpus, cmd=None, timeout=60):
         p.wait(timeout=5)
     return boot_t, out
 
+
 def main():
     ap = argparse.ArgumentParser()
-    # [SỬA 2] Thêm "printf" vào mode, mở rộng --series và thêm --cwd
+    # mode chọn phép đo; --cwd chỉ thư mục xv6 cần đo (mặc định: repo này hoặc ../xv6-stock).
     ap.add_argument("mode", choices=["timer", "boot", "ecall", "printf"])
     ap.add_argument("--series", default="new")
     ap.add_argument("--reps", type=int, default=5)
@@ -56,7 +80,7 @@ def main():
     ap.add_argument("--cwd", default=None)
     args = ap.parse_args()
 
-    # [SỬA 3] Ưu tiên --cwd nếu có, và đặt tên file CSV riêng cho printf
+    # Ưu tiên --cwd; printf ghi chung một file printf.csv cho mọi series.
     workdir = args.cwd if args.cwd else ("." if args.series == "new" else "../xv6-stock")
     os.makedirs("bench/results", exist_ok=True)
     out_csv = "bench/results/printf.csv" if args.mode == "printf" else f"bench/results/{args.mode}_{args.series}.csv"
@@ -97,7 +121,7 @@ def main():
             m, sd = stats(vals)
             print(f"[ecall {args.series} kind={kind}] mean={m:.2f} ns/call, std={sd:.2f} ns/call")
 
-    # [SỬA 4] Thêm nhánh đo tốc độ printf (ký tự/giây) trên CPUS=1
+    # Đo thông lượng printf (ký tự/giây) trên CPUS=1.
     elif args.mode == "printf":
         vals = []
         for r in range(1, args.reps + 1):
@@ -109,7 +133,7 @@ def main():
         m, sd = stats(vals)
         print(f"[printf {args.series} cpus=1] mean={m:.2f} chars/s, std={sd:.2f} chars/s")
 
-    # Ghi nối tiếp nếu là printf.csv đã tồn tại, còn lại ghi đè như cũ
+    # printf.csv đã tồn tại thì ghi nối tiếp; các file khác ghi đè.
     is_append = (args.mode == "printf" and os.path.exists(out_csv))
     with open(out_csv, "a" if is_append else "w", newline="") as f:
         w = csv.writer(f)
@@ -117,6 +141,7 @@ def main():
             w.writerow(["series", "config", "rep", "value"])
         w.writerows(rows)
     print(f"Saved -> {out_csv}")
+
 
 if __name__ == "__main__":
     main()

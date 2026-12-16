@@ -1,68 +1,28 @@
-/* gốc
-#include "types.h"
-#include "param.h"
+// main.c: đường boot sau khi OpenSBI chuyển điều khiển sang S-mode.
+// Luồng: entry.S -> start() (start.c) -> main() trên boot hart
+//        -> start_secondary_harts() -> (entry.S) -> secondary_start() -> scheduler().
+// Boot hart do OpenSBI chọn nên không cố định là hart 0 (thực tế đã gặp boot hart = 3).
+#include "types.h"     // Khai báo kiểu uint64
+#include "param.h"     // Khai báo hằng số NCPU
 #include "memlayout.h"
 #include "riscv.h"
 #include "defs.h"
-
-volatile static int started = 0;
-
-// start() jumps here in supervisor mode on all CPUs.
-void
-main()
-{
-  if (cpuid() == 0) {
-    consoleinit();
-    printkinit();
-    printk("\n");
-    printk("xv6 kernel is booting\n");
-    printk("\n");
-    kinit();            // physical page allocator
-    kvminit();          // create kernel page table
-    kvminithart();      // turn on paging
-    procinit();         // process table
-    trapinit();         // trap vectors
-    trapinithart();     // install kernel trap vector
-    plicinit();         // set up interrupt controller
-    plicinithart();     // ask PLIC for device interrupts
-    binit();            // buffer cache
-    iinit();            // inode table
-    fileinit();         // file table
-    virtio_disk_init(); // emulated hard disk
-    userinit();         // first user process
-
-    __atomic_store_n(&started, 1, __ATOMIC_RELEASE);
-  }
-
-  else {
-    while (__atomic_load_n(&started, __ATOMIC_ACQUIRE) == 0)
-      ;
-
-    printk("hart %d starting\n", cpuid());
-    kvminithart();  // turn on paging
-    trapinithart(); // install kernel trap vector
-    plicinithart(); // ask PLIC for device interrupts
-  }
-
-  printk("[BOOT] Before scheduler, hart=%d\n", cpuid()); //test
-  scheduler();
-  printk("[BOOT] Scheduler returned, hart=%d\n", cpuid()); //test
-}
-
-*/
-
-//test 14-11 lan 2 T4-B2
-#include "types.h" // Khai báo kiểu uint64
-#include "param.h" // Khai báo hằng số NCPU
-#include "memlayout.h"
-#include "riscv.h"
-#include "defs.h"
-#include "sbi.h" // Khai báo sbi_hart_start (phải nằm dưới types.h)
+#include "sbi.h"       // Khai báo sbi_hart_start (phải nằm dưới types.h)
 #include "dtb.h"
 
+// Điểm vào của hart phụ (entry.S), được truyền cho SBI HSM làm địa chỉ bắt đầu.
 extern void _secondary_entry(void);
 
+// Địa chỉ vật lý của DTB, định nghĩa và ghi trong start.c.
 extern uint64 dtb_pa;
+
+// Kết quả phân tích DTB, dùng để in thông tin boot, lấy danh sách hart và loại
+// các trang chứa DTB khỏi bộ cấp phát.
+// Ghi: dtb_apply() (dtb.c), gọi từ start() trên boot hart, một lần, trước main().
+// Đọc: main(), start_secondary_harts(), dtb_selftest_init(), kinit() (kalloc.c)
+//      và sys_kinfo() (kinfo.c).
+// Đồng bộ: không cần khóa vì chỉ ghi một lần trước khi có hart phụ hay tiến trình
+// người dùng; sau đó chỉ đọc.
 struct dtb_info boot_dtb_info;
 int boot_dtb_valid;
 
@@ -71,13 +31,17 @@ int boot_dtb_valid;
 static volatile int started = 0;
 
 // Cờ bảo đảm chỉ một hart được chọn để khởi tạo hệ thống.
+// Ghi: __sync_lock_test_and_set trong main(); hart đầu tiên thắng, các hart khác (nếu có) thua.
 static volatile int boot_hart_done = 0;
 
 // Số hart đã hoàn thành phần khởi tạo và đi vào hoạt động.
+// Ghi: __atomic_add_fetch (relaxed) trong main() và secondary_start(), mỗi hart một lần.
+// Đọc: kinfo() để thống kê, nên relaxed là đủ, không cần khóa.
 volatile int harts_online = 0;
 
-
-// Khoi dong mot hart phu bang SBI HSM.
+// Khởi động một hart phụ bằng SBI HSM.
+// Bất biến: chỉ boot hart gọi hàm này, và chỉ sau khi `started` đã được công bố,
+// nên hart phụ khi chạy secondary_start() luôn thấy tài nguyên chung đã sẵn sàng.
 static void
 start_one_hart(uint64 hartid, int boot_id)
 {
@@ -92,8 +56,7 @@ start_one_hart(uint64 hartid, int boot_id)
   struct sbiret status = sbi_hart_get_status(hartid);
 
   if (status.error != SBI_SUCCESS) {
-    printk("hart %lu: get_status error %d\n",
-           hartid, (int)status.error);
+    printk("hart %lu: get_status error %d\n", hartid, (int)status.error);
     return;
   }
 
@@ -103,14 +66,13 @@ start_one_hart(uint64 hartid, int boot_id)
   }
 
   if (status.value != SBI_HSM_STATE_STOPPED) {
-    printk("hart %lu is not stopped, state=%d\n",
-           hartid, (int)status.value);
+    printk("hart %lu is not stopped, state=%d\n", hartid, (int)status.value);
     return;
   }
 
+  // Mọi thao tác ghi trước đó phải hiển thị với hart được đánh thức.
   __sync_synchronize();
-  struct sbiret ret =
-      sbi_hart_start(hartid, (uint64)_secondary_entry, 0);
+  struct sbiret ret = sbi_hart_start(hartid, (uint64)_secondary_entry, 0);
 
   if (ret.error == SBI_SUCCESS) {
     printk("hart %lu start request succeeded\n", hartid);
@@ -118,12 +80,13 @@ start_one_hart(uint64 hartid, int boot_id)
              ret.error == SBI_ERR_ALREADY_STARTED) {
     printk("hart %lu already available or started\n", hartid);
   } else {
-    printk("hart %lu start failed, error=%d\n",
-           hartid, (int)ret.error);
+    printk("hart %lu start failed, error=%d\n", hartid, (int)ret.error);
   }
 }
-// Khoi dong cac hart phu bang SBI HSM.
-// Khoi dong cac hart phu theo danh sach DTB, fallback neu DTB loi.
+
+// Khởi động các hart phụ bằng SBI HSM, ưu tiên danh sách hart lấy từ DTB.
+// DTB lỗi thì quét hartid từ 0 đến NCPU-1 (fallback).
+// Bất biến: boot hart có thể là bất kỳ hart nào, nên start_one_hart() bỏ qua boot_id.
 static void
 start_secondary_harts(void)
 {
@@ -150,8 +113,10 @@ start_secondary_harts(void)
   }
 }
 
-// Boot hart: khoi tao tai nguyen dung chung va danh thuc cac hart phu.
-
+// Boot hart: khởi tạo tài nguyên dùng chung, công bố `started`, rồi đánh thức các hart phụ.
+// Bất biến: __sync_lock_test_and_set(&boot_hart_done) chỉ cho đúng một hart vào nhánh
+// khởi tạo. Hart khác (nếu có) chờ `started` bằng acquire rồi chỉ khởi tạo phần riêng
+// của hart (phòng thủ; thông thường hart phụ vào qua secondary_start()).
 void
 main()
 {
@@ -160,7 +125,6 @@ main()
     consoleinit();
     printkinit();
     dtb_selftest_init(dtb_pa);
-
 
     if (boot_dtb_valid) {
       printk("[DTB] RAM base=0x%lx size=0x%lx\n", boot_dtb_info.ram_base,
@@ -183,7 +147,7 @@ main()
     printk("xv6 kernel is booting\n");
     printk("\n");
 
-    // Khoi tao tai nguyen dung chung.
+    // Khởi tạo tài nguyên dùng chung.
     kinit();
     kvminit();
     kvminithart();
@@ -206,7 +170,7 @@ main()
     printk("boot hart %d initialized\n", cpuid());
     printk("hart %d starting\n", cpuid());
 
-    // Khoi dong cac hart phu.
+    // Khởi động các hart phụ.
     start_secondary_harts();
   } else {
     // Acquire bảo đảm hart này chỉ tiếp tục sau khi thấy khởi tạo chung hoàn tất.
@@ -215,7 +179,7 @@ main()
 
     printk("hart %d starting\n", cpuid());
 
-    // Khoi tao rieng cho hart nay.
+    // Khởi tạo riêng cho hart này.
     kvminithart();
     trapinithart();
     plicinithart();
@@ -225,6 +189,9 @@ main()
   scheduler();
 }
 
+// Điểm vào C của hart phụ (được gọi từ entry.S); hartid do SBI HSM truyền vào.
+// Bất biến: phải đặt tp = hartid trước mọi lời gọi cpuid(), và phải chờ `started`
+// (acquire) trước khi dùng tài nguyên chung.
 void
 secondary_start(uint64 hartid)
 {

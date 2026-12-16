@@ -1,10 +1,14 @@
-#!/usr/bin/env python3
-import os, re, time
+"""T10: boot lặp lại BOOT_REPEAT lần cho mỗi cấu hình CPUS = 1, 2, 3, 4, 8 (mặc định 20 lần,
+3 lần khi CI); phải tới shell, đủ hart, log sạch.
+T24: chỉ chạy khi STRESS50=1, boot CPUS=8 lặp 50 lần để bắt race khi khởi động hart.
+"""
+import os
+import re
+import time
+
 from lib import Qemu, check, quick
 
-def quick():
-        return bool(os.environ.get("CI"))
-
+# Dấu hiệu lỗi trong log boot
 BAD = re.compile(r"panic|unexpected|get_status error|sbi error")
 
 

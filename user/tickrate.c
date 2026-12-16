@@ -1,3 +1,6 @@
+// tickrate [n]: đo tần số ngắt timer thật của kernel, bằng cách ngủ n tick (mặc định 30)
+// rồi so với bộ đếm rdtime. In "TICKRATE_MILLIHZ <mHz> ticks=<n>" (danh nghĩa 10000 mHz).
+// tests/t_timer.py (T12) và bench/bench.py (chế độ timer) phân tích dòng này.
 #include "kernel/types.h"
 #include "user/user.h"
 

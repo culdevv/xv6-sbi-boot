@@ -1,3 +1,4 @@
+// sbitest: in kết quả 8 phép thử SBI (op 1..8, xem kernel/sbitest.c), kết thúc bằng SBITEST_DONE.
 #include "kernel/types.h"
 #include "kernel/kinfo.h"
 #include "user/user.h"

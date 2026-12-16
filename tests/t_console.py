@@ -1,3 +1,6 @@
+"""T17: 200 dòng printf (user/printtest) qua SBI không mất dòng nào.
+T18: nhập liệu từ console được echo lại.
+"""
 import re
 from lib import Qemu, check
 

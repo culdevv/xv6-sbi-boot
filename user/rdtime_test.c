@@ -1,7 +1,10 @@
+// rdtime_test: đọc thanh ghi rdtime, chờ 10 triệu tick (1 giây ở 10 MHz) rồi in
+// "RESULT: PASS" nếu bộ đếm tăng đủ, ngược lại "RESULT: FAIL". Chạy tay, không nằm trong tests/.
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "user/user.h"
 
+// timebase-frequency của QEMU virt (10 MHz); phải khớp giá trị DTB báo (dtbinfo).
 #define TIMEBASE_FREQ 10000000ULL
 #define TEST_TICKS    TIMEBASE_FREQ
 

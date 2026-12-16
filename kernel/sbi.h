@@ -1,37 +1,17 @@
 /*
-CREATE BY VU DINH LUC in 06/11/2026
-
-Các lượt sửa đổi / đánh giá:
-1. 06/11/2026: LỰA CHỌN DÙNG LEGACY CONSOLE HAY DBCN
-Giai đoạn Core (Tuần 3 - Tuần 4): CHỌN LEGACY CONSOLE (a7 = 1) LÀM CHÍNH
-
-Lý do: Giúp nhóm hoàn thiện mốc R1/R4 một cách nhanh nhất, chắc chắn chạy ổn định trên mọi máy ảo QEMU của 3 thành viên mà không phát sinh bug bộ nhớ/con trỏ.
-
-Giúp hoàn thiện hàm sbi_putchar() trong file sbi.h/sbi.c cực kỳ gọn nhẹ.
-
-Giai đoạn Hoàn thiện (Tuần 5 - Tuần 6): NÂNG CẤP DÙNG DBCN NẾU ĐƯỢC HỖ TRỢ (FALLBACK)
-
-Trong hàm wrapper sbi_putchar() hoặc sbi_console_write(), nhóm sẽ dùng hàm sbi_probe_extension(SBI_EXT_DBCN) để kiểm tra OpenSBI hiện tại có hỗ trợ DBCN không:
-
-Nếu hỗ trợ: Gọi DBCN Write Byte (FID = 2) hoặc DBCN Write (FID = 0) để tối ưu hiệu năng.
-
-Nếu không hỗ trợ (trả về lỗi -2): Tự động lùi về dùng Legacy Console Putchar (a7 = 1).
-*/
-
-/*
- * kernel/sbi.h - RISC-V Supervisor Binary Interface
+ * kernel/sbi.h - RISC-V Supervisor Binary Interface (SBI)
+ * Tác giả: Vũ Đình Lực, 06/11/2026.
  *
- * Reference:
- * RISC-V Supervisor Binary Interface Specification v2.0
+ * Tham chiếu: RISC-V SBI Specification v2.0.
+ * Các extension dùng: BASE (0x10), TIME (0x54494D45), HSM (0x48534D),
+ * SRST (0x53525354), DBCN (0x4442434E) và các lời gọi Legacy.
  *
- * Extensions:
- * BASE (0x10), TIME (0x54494D45), HSM (0x48534D),
- * SRST (0x53525354), DBCN (0x4442434E), Legacy.
+ * Quy ước gọi: a7 = EID, a6 = FID, a0-a5 = tham số;
+ * trả về a0 = mã lỗi, a1 = giá trị.
  *
- * Calling convention:
- * a7 = EID, a6 = FID
- * a0-a5 = Arguments
- * a0 = Error code, a1 = Return value
+ * Quyết định thiết kế (console): ban đầu dùng Legacy Console (EID 1) để chạy ổn định
+ * trên mọi máy. sbi_console_write() dùng DBCN khi OpenSBI hỗ trợ và tự lùi về Legacy
+ * putchar khi nhận SBI_ERR_NOT_SUPPORTED (-2). uartwrite() hiện gọi sbi_putchar() (Legacy).
  */
 
 #ifndef __SBI_H__
@@ -46,16 +26,16 @@ struct sbiret {
 
 /* 2. SBI Error Codes */
 
-#define SBI_SUCCESS               0  /* thanh cong*/
-#define SBI_ERR_FAILED            -1 /* that bai */
-#define SBI_ERR_NOT_SUPPORTED     -2 /* khong ho tro */
-#define SBI_ERR_INVALID_PARAM     -3 /* tham so khong hop le */
-#define SBI_ERR_DENIED            -4 /* bi tu choi */
-#define SBI_ERR_INVALID_ADDRESS   -5 /* dia chi khong hop le */
-#define SBI_ERR_ALREADY_AVAILABLE -6 /* da co san */
-#define SBI_ERR_ALREADY_STARTED   -7 /* da bat dau */
-#define SBI_ERR_ALREADY_STOPPED   -8 /* da dung */
-#define SBI_ERR_NO_SHMEM          -9 /* khong co bo nho chia se */
+#define SBI_SUCCESS               0  /* thành công */
+#define SBI_ERR_FAILED            -1 /* thất bại */
+#define SBI_ERR_NOT_SUPPORTED     -2 /* không hỗ trợ */
+#define SBI_ERR_INVALID_PARAM     -3 /* tham số không hợp lệ */
+#define SBI_ERR_DENIED            -4 /* bị từ chối */
+#define SBI_ERR_INVALID_ADDRESS   -5 /* địa chỉ không hợp lệ */
+#define SBI_ERR_ALREADY_AVAILABLE -6 /* đã có sẵn */
+#define SBI_ERR_ALREADY_STARTED   -7 /* đã bắt đầu */
+#define SBI_ERR_ALREADY_STOPPED   -8 /* đã dừng */
+#define SBI_ERR_NO_SHMEM          -9 /* không có bộ nhớ chia sẻ */
 
 /* 3. Extension IDs and Function IDs */
 
@@ -139,9 +119,9 @@ struct sbiret sbi_hart_get_status(unsigned long hartid);
 
 /* Base Extension */
 int sbi_probe_extension(long ext_id);
+long sbi_get_spec_version(void);
 
 /* DBCN Extension */
 long sbi_console_write(const char *buf, unsigned long len);
-#endif /* __SBI_H__ */
 
-long sbi_get_spec_version(void);
+#endif /* __SBI_H__ */

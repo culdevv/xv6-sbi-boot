@@ -61,6 +61,7 @@ void*           kalloc(void);
 void            kfree(void *);
 void            kinit(void);
 int             kfree_count(void);
+
 // log.c
 void            initlog(int, struct superblock*);
 void            log_write(struct buf*);
@@ -150,10 +151,14 @@ void            uartinit(void);
 void            uartintr(void);
 void            uartwrite(char [], int);
 void            uartputc_sync(int);
+
 // main.c
-void secondary_start(uint64 hartid);
+void            secondary_start(uint64 hartid);
 extern volatile int harts_online;
-extern uint64 hart_ticks[];
+
+// Số ngắt timer đã nhận của từng hart (kinfo đọc).
+extern uint64   hart_ticks[];
+
 // vm.c
 void            kvminit(void);
 void            kvminithart(void);
@@ -187,7 +192,8 @@ void            virtio_disk_intr(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x) / sizeof((x)[0]))
-extern uint64 phystop;
-extern uint64 uart0_base;
 
-void dtb_apply(uint64 dtb_addr);
+// dtb.c
+extern uint64   phystop;    // giới hạn RAM vật lý do DTB quyết định (mặc định PHYSTOP_DEFAULT)
+extern uint64   uart0_base; // địa chỉ UART do DTB quyết định (mặc định UART0)
+void            dtb_apply(uint64 dtb_addr);

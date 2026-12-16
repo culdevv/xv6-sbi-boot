@@ -1,7 +1,10 @@
-        # qemu -kernel loads the kernel at 0x80200000
-        # and causes each hart (i.e. CPU) to jump there.
-        # kernel.ld causes the following code to
-        # be placed at 0x80200000.
+        # Điểm vào của kernel: OpenSBI chuyển điều khiển sang S-mode tại 0x80200000.
+        # kernel.ld đặt đoạn mã này tại 0x80200000.
+        #
+        # Có hai đường vào, mỗi đường dựng ngăn xếp riêng theo hartid (a0):
+        #   _entry           : boot hart do OpenSBI chọn (có thể là bất kỳ hart nào); a1 = DTB.
+        #   _secondary_entry : hart phụ, được SBI HSM hart_start đánh thức (xem main.c).
+        # Mỗi hart dùng 4096 byte của stack0 (start.c); số 8 dưới đây phải bằng NCPU (param.h).
         .section .text
         .global _entry
 _entry:
@@ -13,7 +16,8 @@ _entry:
         addi t1, a0, 1
         mul  t0, t0, t1             # t0 = 4096 * (hartid + 1)
         add  sp, sp, t0             # sp = stack0 + 4096*(hartid+1)
-        call start                  # start(hartid, dtb)
+        call start                  # start(hartid, dtb); không quay lại
+        # spin: nơi hart thừa (hartid >= NCPU) chờ vĩnh viễn.
 spin:
         wfi
         j spin

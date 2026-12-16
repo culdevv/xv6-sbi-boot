@@ -1,8 +1,14 @@
+"""T09: boot và DTB báo đúng RAM với -m 64M, 128M, 256M.
+T29: số hart trong DTB bằng -smp, với CPUS = 1..8.
+T30: user/dtbtest, parser từ chối các bản sao DTB bị làm hỏng (op 10..13), chấp nhận bản
+nguyên vẹn (op 14).
+"""
 import re
 from lib import Qemu, check
 
 
 def dtbinfo(q):
+    """Gõ dtbinfo; trả về (valid, ram_mb, ncpu) hoặc None nếu không đọc được."""
     q.send("dtbinfo\n")
     m = q.expect(r"DTB valid=(\d+) ram_mb=(\d+) ncpu=(\d+)", 15)
     return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
