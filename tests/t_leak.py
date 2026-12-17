@@ -1,8 +1,17 @@
 """T28: số trang vật lý trống (user/kinfotest, dòng \"free_pages = N\") không đổi sau
 `usertests -q` (CPUS=4). Đổi định dạng output của kinfotest thì phải sửa regex ở đây.
 """
+import os
+import subprocess
 import time
 from lib import Qemu, check
+
+
+def fresh_fs():
+    """Tạo filesystem sạch, không phụ thuộc test chạy trước."""
+    if os.path.exists("fs.img"):
+        os.remove("fs.img")
+    subprocess.run(["make", "-s", "fs.img"], check=True)
 
 
 def free_pages(q):
@@ -21,6 +30,7 @@ def free_pages(q):
 
 def run():
     name = "T28 free page count unchanged after usertests -q"
+    fresh_fs()
     q = Qemu(4, "leak")
     try:
         if not q.expect(r"\$ ", 60):
@@ -32,8 +42,12 @@ def run():
         before = free_pages(q)
 
         q.send("usertests -q\n")
-        if not q.expect(r"ALL TESTS PASSED", 1200):
-            print("  usertests -q không kết thúc đúng hạn hoặc có test lỗi")
+        result = q.expect(r"ALL TESTS PASSED|SOME TESTS FAILED", 1200)
+        if result is None or result.group(0) != "ALL TESTS PASSED":
+            print("  usertests -q thất bại hoặc không kết thúc đúng hạn")
+            lines = q.transcript.replace("\r", "").splitlines()
+            for line in lines[-15:]:
+                print(" ", line)
             check(name, False)
             return
         q.expect(r"\$ ", 30)
