@@ -6,6 +6,9 @@ import re
 import time
 from lib import Qemu, check
 
+def parse_hartticks(text):
+    return {int(h): int(t) for h, t in re.findall(r"HART (\d+) TICKS (\d+)", text)}
+
 
 def per_hart_ticks():
     q = Qemu(4, "hartticks")
@@ -13,10 +16,7 @@ def per_hart_ticks():
         q.expect(r"\$ ", 60)
         q.send("hartticks\n")
         done = q.expect(r"HT_DONE", 40)
-        got = {
-            int(h): int(t)
-            for h, t in re.findall(r"HART (\d+) TICKS (\d+)", q.last)
-        }
+        got = parse_hartticks(q.last) if done else {}
         ok = bool(done) and len(got) == 4 and all(got.get(i, 0) > 0 for i in range(4))
         check("T13 every online hart receives timer ticks (CPUS=4)", ok)
     finally:
@@ -27,13 +27,25 @@ def preempt():
     q = Qemu(4, "preempt")
     try:
         q.expect(r"\$ ", 60)
+        q.send("hartticks\n")
+        done1 = q.expect(r"HT_DONE", 40)
+        t1 = parse_hartticks(q.last) if done1 else {}
+        q.expect(r"\$ ", 10)        
         for _ in range(4):
             q.send("spin &\n")
             time.sleep(0.2)
-        q.expect(r"\$ ", 15)
+        q.expect(r"\$ ", 10)
         q.send("ticks\n")
         m = q.expect(r"TICKS (\d+) (\d+)\r?\n", 40)
-        ok = bool(m) and (int(m.group(2)) - int(m.group(1)) >= 20)
+        q.expect(r"\$ ", 10)
+        q.send("hartticks\n")
+        done2 = q.expect(r"HT_DONE", 40)
+        t2 = parse_hartticks(q.last) if done2 else {}
+        ok = (
+            bool(m) and (int(m.group(2)) - int(m.group(1)) >= 20)
+            and len(t1) == 4 and len(t2) == 4
+            and all(t2.get(i, 0) > t1.get(i, 0) for i in range(4))
+        )
         check("T14 timer preempts when all 4 harts run spin", ok)
     finally:
         q.close()

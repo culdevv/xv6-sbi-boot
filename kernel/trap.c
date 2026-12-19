@@ -29,7 +29,7 @@ trapinit(void)
   initlock(&tickslock, "time");
 }
 
-//Ham khoi tao SBI - FIXED BY LUC
+//Ham khoi tao SBI 
 static void
 sbi_timerinit(void)
 {
@@ -43,7 +43,7 @@ void
 trapinithart(void)
 {
   w_stvec((uint64)kernelvec);
-  sbi_timerinit(); // FIXED BY LUC (MOI HART DEU CO THE NHAN TIMER INTERRUPT RIENG)
+  sbi_timerinit(); // (MOI HART DEU CO THE NHAN TIMER INTERRUPT RIENG)
 }
 
 //
@@ -185,7 +185,7 @@ kerneltrap()
 void
 clockintr()
 {
-  // T6-C1: Count timer interrupts for each hart.
+  //  Count timer interrupts for each hart.
   int hart = cpuid();
   if (hart >= 0 && hart < NCPU)
     __atomic_add_fetch(&hart_ticks[hart], 1, __ATOMIC_RELAXED);
