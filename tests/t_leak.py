@@ -1,7 +1,9 @@
-"""T28: số trang vật lý trống (user/kinfotest, dòng \"free_pages = N\") không đổi sau
-`usertests -q` (CPUS=4). Đổi định dạng output của kinfotest thì phải sửa regex ở đây.
+"""T28: số trang vật lý trống (free_pages) và số inode trống (free_inodes) từ
+user/kinfotest không đổi sau `usertests -q` (CPUS=4). Đổi định dạng output của
+kinfotest thì phải sửa regex ở đây.
 """
 import os
+import re
 import subprocess
 import time
 from lib import Qemu, check
@@ -14,22 +16,25 @@ def fresh_fs():
     subprocess.run(["make", "-s", "fs.img"], check=True)
 
 
-def free_pages(q):
-    """Chạy kinfotest, trả về số trang trống (int) hoặc None. Thử lại tối đa 3 lần."""
+def free_counts(q):
+    """Chạy kinfotest, trả về (free_pages, free_inodes) hoặc None. Thử lại tối đa 3 lần."""
     for _ in range(3):
         q.send("kinfotest\n")
-        m = q.expect(r"free_pages\s*=\s*(\d+)\r?\n|exec kinfotest failed", 30)
-        if m is None:
+        if q.expect(r"\$ ", 30) is None:
             return None
-        q.expect(r"\$ ", 30)            # chờ dấu nhắc trước lệnh kế tiếp
-        if m.group(1) is not None:
-            return int(m.group(1))
-        time.sleep(1)                   # exec thất bại: đợi rồi thử lại
+        if "exec kinfotest failed" in q.last:
+            time.sleep(1)               # exec thất bại: đợi rồi thử lại
+            continue
+        mp = re.search(r"free_pages\s*=\s*(\d+)", q.last)
+        mi = re.search(r"free_inodes\s*=\s*(\d+)", q.last)
+        if mp and mi:
+            return int(mp.group(1)), int(mi.group(1))
+        return None
     return None
 
 
 def run():
-    name = "T28 free page count unchanged after usertests -q"
+    name = "T28 free page and inode counts unchanged after usertests -q"
     fresh_fs()
     q = Qemu(4, "leak")
     try:
@@ -38,8 +43,8 @@ def run():
             check(name, False)
             return
         time.sleep(1)
-        free_pages(q)                   # lần làm nóng, bỏ kết quả
-        before = free_pages(q)
+        free_counts(q)                  # lần làm nóng, bỏ kết quả
+        before = free_counts(q)
 
         q.send("usertests -q\n")
         result = q.expect(r"ALL TESTS PASSED|SOME TESTS FAILED", 1200)
@@ -51,17 +56,27 @@ def run():
             check(name, False)
             return
         q.expect(r"\$ ", 30)
+        # usertests -q (xv6 gốc) cố tình để lại 4 file trên / không unlink.
+        # Dọn riêng từng file (user/rm.c dừng ở lỗi đầu tiên) trước khi đo free_inodes.
+        for fname in ("stopforking", "x", "bigarg-ok", "junk"):
+            q.send(f"rm {fname}\n")
+            q.expect(r"\$ ", 15)
         time.sleep(2)                   # cho tiến trình zombie được dọn
-        free_pages(q)
-        after = free_pages(q)
+        free_counts(q)
+        after = free_counts(q)
 
-        print(f"  free pages before={before} after={after}")
-        if before is not None and after is not None and before != after:
-            print(f"  lệch {before - after} trang")
-        if before is None or after is None or before < 1000:
-            print("  số trang đọc được không hợp lý (kỳ vọng hàng chục nghìn)")
+        if before is None or after is None:
+            print(f"  không đọc được số đếm: before={before} after={after}")
             check(name, False)
             return
-        check(name, before is not None and before == after)
+        bp, bi = before
+        ap, ai = after
+        print(f"  free pages before={bp} after={ap}; free inodes before={bi} after={ai}")
+        if bp != ap:
+            print(f"  lệch {bp - ap} trang")
+        if bi != ai:
+            print(f"  lệch {bi - ai} inode")
+        ok = (bp >= 1000 and bi > 0 and bp == ap and bi == ai)
+        check(name, ok)
     finally:
         q.close()

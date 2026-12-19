@@ -2,12 +2,12 @@
 // Luồng: entry.S -> start() (start.c) -> main() trên boot hart
 //        -> start_secondary_harts() -> (entry.S) -> secondary_start() -> scheduler().
 // Boot hart do OpenSBI chọn nên không cố định là hart 0 (thực tế đã gặp boot hart = 3).
-#include "types.h"     // Khai báo kiểu uint64
-#include "param.h"     // Khai báo hằng số NCPU
+#include "types.h" // Khai báo kiểu uint64
+#include "param.h" // Khai báo hằng số NCPU
 #include "memlayout.h"
 #include "riscv.h"
 #include "defs.h"
-#include "sbi.h"       // Khai báo sbi_hart_start (phải nằm dưới types.h)
+#include "sbi.h" // Khai báo sbi_hart_start (phải nằm dưới types.h)
 #include "dtb.h"
 
 // Điểm vào của hart phụ (entry.S), được truyền cho SBI HSM làm địa chỉ bắt đầu.

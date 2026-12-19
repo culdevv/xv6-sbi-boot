@@ -34,6 +34,9 @@ sys_kinfo(void)
   case KINFO_FREEPAGES:
     return kfree_count();
 
+  case KINFO_FREEINODES:
+    return ifree_count(ROOTDEV);
+
   case KINFO_SBITEST:
     return sbitest((uint64)arg);
 

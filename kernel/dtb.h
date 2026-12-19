@@ -7,7 +7,7 @@
 #define DTB_MAX_HARTS 8
 
 // Kích thước tối đa của bản sao DTB dùng cho kiểm thử (dtb_selftest).
-#define DTB_SELFTEST_MAX_SIZE 16384
+#define DTB_SELFTEST_MAX_SIZE 65536
 
 // Thông tin lấy từ DTB.
 struct dtb_info {
