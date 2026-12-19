@@ -220,6 +220,32 @@ ialloc(uint dev, short type)
   return 0;
 }
 
+// Đếm số inode còn trống trên đĩa (dip->type == 0, với 1 <= inum < sb.ninodes).
+// Bất biến: chỉ gọi từ ngữ cảnh tiến trình (có thể sleep trong bread());
+// giữ tối đa một buffer sleeplock tại mỗi thời điểm, không ghi log.
+// Trả về -1 nếu superblock chưa được khởi tạo.
+int
+ifree_count(int dev)
+{
+  int count = 0;
+  uint inum;
+
+  if (sb.magic != FSMAGIC)
+    return -1;
+
+  for (inum = 1; inum < sb.ninodes;) {
+    uint bno = IBLOCK(inum, sb);
+    struct buf *bp = bread(dev, bno);
+    for (; inum < sb.ninodes && IBLOCK(inum, sb) == bno; inum++) {
+      struct dinode *dip = (struct dinode *)bp->data + (inum % IPB);
+      if (dip->type == 0)
+        count++;
+    }
+    brelse(bp);
+  }
+  return count;
+}
+
 // Copy a modified in-memory inode to disk.
 // Must be called after every change to an ip->xxx field
 // that lives on disk.

@@ -419,8 +419,11 @@ dtb_selftest_init(uint64 dtb_addr)
     return;
 
   if (boot_dtb_info.dtb_size < 40 ||
-      boot_dtb_info.dtb_size > DTB_SELFTEST_MAX_SIZE)
+      boot_dtb_info.dtb_size > DTB_SELFTEST_MAX_SIZE) {
+    printk("[DTB] selftest disabled: dtb_size=%lu exceeds max=%d\n",
+           boot_dtb_info.dtb_size, DTB_SELFTEST_MAX_SIZE);
     return;
+  }
 
   // Sao chép DTB gốc vào vùng nhớ riêng để không làm thay đổi DTB ban đầu.
   dtb_saved_size = (uint32)boot_dtb_info.dtb_size;
@@ -541,9 +544,7 @@ dtb_apply(uint64 dtb_addr)
   ram_end = info.ram_base + info.ram_size;
 
   // Toàn bộ DTB phải nằm trong RAM.
-  if (info.dtb_size == 0 ||
-      dtb_addr < info.ram_base ||
-      dtb_addr >= ram_end ||
+  if (info.dtb_size == 0 || dtb_addr < info.ram_base || dtb_addr >= ram_end ||
       info.dtb_size > ram_end - dtb_addr)
     return;
 
@@ -553,8 +554,7 @@ dtb_apply(uint64 dtb_addr)
     phystop = RAMBASE + RAM_MAX;
 
   // Chỉ chấp nhận UART có địa chỉ căn hàng trang.
-  if (info.uart_base != 0 &&
-      (info.uart_base % PGSIZE) == 0)
+  if (info.uart_base != 0 && (info.uart_base % PGSIZE) == 0)
     uart0_base = info.uart_base;
 
   boot_dtb_info = info;

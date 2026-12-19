@@ -9,6 +9,7 @@
 #define KINFO_BENCH_ECALL  4 // đo chi phí lời gọi SBI (xem benchcall.c)
 #define KINFO_DTB          5 // thông tin DTB, arg chọn trường (bên dưới)
 #define KINFO_DTB_SELFTEST 6 // kiểm thử parser DTB, arg = op 10..14 (xem dtb.c)
+#define KINFO_FREEINODES   7 // số inode còn trống trên đĩa (ROOTDEV)
 
 // kinfo(KINFO_DTB, arg) selectors.
 #define KINFO_DTB_VALID    0 // 1 nếu DTB hợp lệ

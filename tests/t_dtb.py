@@ -38,13 +38,15 @@ def run():
         finally:
             q.close()
 
-    q = Qemu(2, "dtbtest")
-    try:
-        q.expect(r"\$ ", 60)
-        q.send("dtbtest\n")
-        done = q.expect(r"DTBTEST_DONE", 30)
-        r = {int(a): int(b) for a, b in re.findall(r"DTBTEST (\d+) (-?\d+)", q.last)}
-        ok = bool(done) and all(r.get(op) == 1 for op in (10, 11, 12, 13)) and r.get(14) == 0
-        check("T30 corrupted DTB copies rejected, intact copy accepted, no crash", ok)
-    finally:
-        q.close()
+
+    for cpus in (2, 8):
+       q = Qemu(cpus, f"dtbtest-c{cpus}")
+       try:
+           q.expect(r"\$ ", 60)
+           q.send("dtbtest\n")
+           done = q.expect(r"DTBTEST_DONE", 30)
+           r = {int(a): int(b) for a, b in re.findall(r"DTBTEST (\d+) (-?\d+)", q.last)}
+           ok = bool(done) and all(r.get(op) == 1 for op in (10, 11, 12, 13)) and r.get(14) == 0
+           check(f"T30 corrupted DTB copies rejected, intact copy accepted, no crash (CPUS={cpus})", ok)
+       finally:
+           q.close()
