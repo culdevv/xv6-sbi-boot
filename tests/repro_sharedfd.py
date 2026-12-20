@@ -3,6 +3,8 @@
 Chạy: python3 tests/repro_sharedfd.py [N]. Khi một lần hỏng hoặc đứng thì gửi Ctrl-P để in
 danh sách tiến trình của xv6, rồi dừng.
 """
+"""KHÔNG NẰM TRONG MAKE TEST, KHÔNG NẰM TRONG FINAL CODE"""
+
 import sys
 import time
 
