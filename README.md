@@ -87,8 +87,7 @@ Kết quả: `bench/results/`. Môi trường đo: `bench/ENV.md`.
     tests/        bộ test tự động (t_*.py: make test; f_*.py: make test-full)
     bench/        công cụ và kết quả đo lường
     experiments/  thí nghiệm ban đầu
-    docs/         báo cáo (report/), FIGMA/, nhật ký từng tuần (WEEK1..WEEK8), dtb/, logs/
-    FIGMA/        sơ đồ thiết kế
+    docs/         báo cáo (report/), FIGMA/, nhật ký từng tuần (WEEK1..WEEK8), logs/
     README        README gốc của xv6 (đóng gói vào fs.img, không sửa)
 
 ## Thử trong môi trường sạch bằng Docker (tùy chọn)
