@@ -1,18 +1,9 @@
-OPERATING SYSTEM HUST
-PROJECT : XV6-SBI-BOOT
-
-DATE START: 19-10-2026
-
-MEMBERS:
-VŨ ĐÌNH LỰC - 20233513
-NGUYỄN HẢI NAM - 20233546
-TRƯƠNG ĐÌNH THANH - 20233642
-
-
-
 # xv6 chạy ở S-mode trên OpenSBI
 
 [![test](https://github.com/culdevv/xv6-sbi-boot/actions/workflows/test.yml/badge.svg)](https://github.com/culdevv/xv6-sbi-boot/actions)
+
+**Học phần:** Hệ điều hành (20261) — Đại học Bách khoa Hà Nội (HUST) · **Mã dự án:** `26101` (`xv6-sbi-boot`) · **Ngày bắt đầu:** `19/10/2026`  
+**Thành viên:** Nguyễn Hải Nam (`20233546`) · Vũ Đình Lực (`20233513`) · Trương Đình Thanh (`20233642`)
 
 xv6-riscv được sửa để khởi động qua OpenSBI (kernel nạp tại 0x80200000, chạy ở S-mode),
 hỗ trợ nhiều hart, timer và console qua SBI, `halt` qua SBI SRST, đọc cấu hình phần cứng từ DTB.
@@ -29,7 +20,7 @@ hỗ trợ nhiều hart, timer và console qua SBI, `halt` qua SBI SRST, đọc 
 | gcc (host, build `mkfs`) | 13.3.0 | 15.2.0 | có sẵn trên runner |
 | riscv64-unknown-elf-gcc | 13.2.0 | 14.2.0 | gói apt của ubuntu-24.04 |
 | QEMU (`qemu-system-riscv64`) | 8.2.2 | 10.2.1 | gói apt của ubuntu-24.04 |
-| OpenSBI | v1.3 (banner lúc boot) | <điền nếu muốn> | gói apt `opensbi` |
+| OpenSBI | v1.3 (banner lúc boot) | v1.8 (gói `opensbi 1.8.1-1`) | gói apt `opensbi` |
 | Python | 3.12.3 | 3.14.4 | gói apt của ubuntu-24.04 |
 
 ### Ubuntu / WSL2
@@ -42,7 +33,7 @@ hỗ trợ nhiều hart, timer và console qua SBI, `halt` qua SBI SRST, đọc 
   `gcc: No such file or directory` ở bước tạo `fs.img`.
 - Thiếu `bc` thì `make qemu` in `bc: not found` (không chặn chạy).
 - Luôn `apt-get update` trước khi cài, kẻo gặp lỗi lệch phiên bản gói.
-- WSL2: <điền nếu đã thử; nếu chưa: "Chưa kiểm chứng trên WSL2, dự kiến giống Ubuntu.">
+- WSL2: Chưa kiểm chứng trên WSL2, dự kiến giống Ubuntu.
 
 ### macOS
 
@@ -59,7 +50,7 @@ Thoát: gõ `halt` trong xv6, hoặc nhấn `Ctrl-A` rồi `X`.
 
 ## Test
 
-    make test         # bộ test nhanh: 39 test, 557 s khi đo trong Docker
+    make test         # bộ test nhanh: 40 test sau PR #87 (39 test, 557 s khi đo trong Docker ở 5d4f170)
     make test-full    # thêm usertests CPUS=1,4, grind, kiểm tra rò rỉ (lâu, chưa đo chính thức)
 
 Mỗi lần chạy, `make test` xóa và tạo lại `fs.img` rồi chạy `tests/run_tests.py`.
