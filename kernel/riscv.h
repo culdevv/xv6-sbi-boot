@@ -112,7 +112,6 @@ static inline uint64
 r_stimecmp()
 {
   uint64 x;
-  // asm volatile("csrr %0, stimecmp" : "=r" (x) );
   asm volatile("csrr %0, 0x14d" : "=r"(x));
   return x;
 }
