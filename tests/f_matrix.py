@@ -55,7 +55,24 @@ def check_pair(cpus, mem):
 
 
 def run():
+    passed = 0
+    failed = 0
+
     for cpus in CPUS_LIST:
         for mem in MEM_LIST:
             ok, detail = check_pair(cpus, mem)
             check(f"T31 matrix {detail}", ok)
+
+            if ok:
+                passed += 1
+            else:
+                failed += 1
+
+    print(f"T31 MATRIX: {passed}/15 passed, {failed} failed")
+
+    if failed:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    run()

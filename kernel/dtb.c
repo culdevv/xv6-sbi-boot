@@ -79,10 +79,14 @@ write_be32(uchar *p, uint32 value)
   p[3] = (uchar)value;
 }
 
-static uint32
-align4(uint32 value)
+static int
+align4(uint32 value, uint32 *result)
 {
-  return (value + 3) & ~3U;
+  if (value > 0xfffffffcU)
+    return -1;
+
+  *result = (value + 3) & ~3U;
+  return 0;
 }
 
 static int
@@ -228,10 +232,8 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
       name_len = pos - name_start;
 
       pos++;
-      if (pos > 0xfffffffcU)
+      if (align4(pos, &pos) < 0)
         return -1;
-      pos = align4(pos);
-
       if (pos > struct_size)
         return -1;
 
@@ -302,8 +304,11 @@ dtb_parse(uint64 dtb_addr, struct dtb_info *info)
       if (len > struct_size - data_pos)
         return -1;
 
-      next_pos = align4(data_pos + len);
-      if (next_pos < data_pos || next_pos > struct_size)
+      if (data_pos > 0xfffffffcU || len > 0xfffffffcU - data_pos)
+        return -1;
+
+      if (align4(data_pos + len, &next_pos) < 0 ||
+          next_pos > struct_size)
         return -1;
 
       if (find_string(strings, strings_size, nameoff, &prop_name,
